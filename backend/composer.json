@@ -1,9 +1,11 @@
 {
   "name": "academia/backend",
-  "description": "AcademIA domain foundation; Symfony API will be added in the next iteration",
+  "description": "AcademIA Symfony API and educational domain",
   "type": "project",
   "require": {
-    "php": "^8.4"
+    "php": "^8.4",
+    "symfony/framework-bundle": "^7.4",
+    "symfony/yaml": "^7.4"
   },
   "require-dev": {
     "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0"
