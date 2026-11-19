@@ -1,0 +1,36 @@
+{
+  "name": "AcademIA development",
+  "dockerComposeFile": "compose.yaml",
+  "service": "workspace",
+  "workspaceFolder": "/workspaces/AcademIA",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
+  "forwardPorts": [
+    5173,
+    8000
+  ],
+  "portsAttributes": {
+    "5173": {
+      "label": "AcademIA React",
+      "onAutoForward": "notify"
+    },
+    "8000": {
+      "label": "AcademIA API (next phase)",
+      "onAutoForward": "silent"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "bmewburn.vscode-intelephense-client",
+        "xdebug.php-debug",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+      ]
+    }
+  }
+}
