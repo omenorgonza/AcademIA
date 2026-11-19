@@ -1,0 +1,4 @@
+api_health:
+  path: /api/health
+  controller: AcademIA\Http\HealthController
+  methods: [GET]
