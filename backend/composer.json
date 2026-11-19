@@ -1,0 +1,24 @@
+{
+  "name": "academia/backend",
+  "description": "AcademIA domain foundation; Symfony API will be added in the next iteration",
+  "type": "project",
+  "require": {
+    "php": "^8.4"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "AcademIA\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "AcademIA\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit --colors=always"
+  }
+}
