@@ -15,11 +15,19 @@ if ($url === '' || !in_array($environment, ['dev', 'test'], true)) {
 }
 
 $connection = ConnectionFactory::create($url);
-$sql = file_get_contents(dirname(__DIR__) . '/migrations/Version202611200001.sql');
+$files = glob(dirname(__DIR__) . '/migrations/Version*.sql');
+if ($files === false || $files === []) {
+    throw new RuntimeException('Migration files unavailable.');
+}
+sort($files, SORT_STRING);
 
-if ($sql === false) {
-    throw new RuntimeException('Migration file unavailable.');
+foreach ($files as $file) {
+    $sql = file_get_contents($file);
+    if ($sql === false) {
+        throw new RuntimeException('Migration file unreadable.');
+    }
+
+    $connection->executeStatement($sql);
 }
 
-$connection->executeStatement($sql);
-fwrite(STDOUT, "Initial schema applied to development/test database.\n");
+fwrite(STDOUT, "Development/test schema files applied.\n");
