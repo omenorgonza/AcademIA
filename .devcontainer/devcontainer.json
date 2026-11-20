@@ -33,5 +33,6 @@
         "esbenp.prettier-vscode"
       ]
     }
-  }
+  },
+  "postStartCommand": "bash .devcontainer/start-app.sh"
 }
