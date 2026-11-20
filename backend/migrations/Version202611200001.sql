@@ -17,9 +17,10 @@ CREATE TABLE IF NOT EXISTS family (
 CREATE TABLE IF NOT EXISTS student_profile (
     id UUID PRIMARY KEY,
     family_id UUID NOT NULL REFERENCES family(id) ON DELETE CASCADE,
-    user_id UUID UNIQUE REFERENCES app_user(id) ON DELETE SET NULL,
+    user_id UUID REFERENCES app_user(id) ON DELETE SET NULL,
     display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
-    UNIQUE (family_id, id)
+    UNIQUE (family_id, id),
+    UNIQUE (family_id, id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS family_membership (
@@ -29,7 +30,8 @@ CREATE TABLE IF NOT EXISTS family_membership (
     student_id UUID,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     PRIMARY KEY (family_id, user_id),
-    FOREIGN KEY (family_id, student_id) REFERENCES student_profile(family_id, id),
+    FOREIGN KEY (family_id, student_id, user_id)
+      REFERENCES student_profile(family_id, id, user_id),
     CHECK ((role = 'guardian' AND student_id IS NULL) OR
            (role = 'student' AND student_id IS NOT NULL))
 );
