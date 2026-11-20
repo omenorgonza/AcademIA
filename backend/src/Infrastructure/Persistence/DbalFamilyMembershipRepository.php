@@ -18,8 +18,11 @@ final readonly class DbalFamilyMembershipRepository implements FamilyMembershipR
     public function findActive(string $actorId, string $familyId): ?FamilyMembership
     {
         $row = $this->connection->fetchAssociative(
-            'SELECT family_id, user_id, role, student_id FROM family_membership
-             WHERE family_id = :family AND user_id = :actor AND is_active = TRUE',
+            'SELECT m.family_id, m.user_id, m.role, m.student_id
+             FROM family_membership m
+             INNER JOIN app_user u ON u.id = m.user_id
+             WHERE m.family_id = :family AND m.user_id = :actor
+               AND m.is_active = TRUE AND u.is_active = TRUE',
             ['family' => $familyId, 'actor' => $actorId],
         );
 
