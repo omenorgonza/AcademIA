@@ -12,6 +12,7 @@ security:
         max_attempts: 5
         interval: '1 minute'
       json_login:
+        success_handler: AcademIA\Infrastructure\Security\JsonLoginSuccessHandler
         check_path: /api/auth/login
         username_path: email
         password_path: password
