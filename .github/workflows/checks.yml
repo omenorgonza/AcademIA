@@ -43,7 +43,7 @@ jobs:
         run: php bin/migrate.php
         working-directory: backend
       - name: Domain, HTTP and DB integration regression tests
-        run: composer test
+        run: vendor/bin/phpunit --colors=never --display-notices
         working-directory: backend
       - name: HTTP authentication and session smoke test
         run: bash bin/auth-http-smoke.sh
