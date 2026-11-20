@@ -12,7 +12,7 @@ final class AuthFirewallTest extends TestCase
 {
     public function testAnonymousIdentityRouteIsProtected(): void
     {
-        $kernel = new Kernel('test', true);
+        $kernel = new Kernel('test', false);
         try {
             $response = $kernel->handle(Request::create('/api/auth/me', 'GET'));
             self::assertSame(401, $response->getStatusCode());
@@ -24,7 +24,7 @@ final class AuthFirewallTest extends TestCase
 
     public function testHealthRemainsPublicAfterSecurityBundle(): void
     {
-        $kernel = new Kernel('test', true);
+        $kernel = new Kernel('test', false);
         try {
             $response = $kernel->handle(Request::create('/api/health', 'GET'));
             self::assertSame(200, $response->getStatusCode());
