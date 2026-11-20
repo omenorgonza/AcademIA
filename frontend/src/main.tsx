@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { fetchSession, signIn, signOut, type Session } from './session';
+import { fetchMyFamilies, type FamilyContext } from './families';
 import './styles.css';
 
 type PreviewRole = 'guardian' | 'student';
@@ -133,6 +134,31 @@ function LoginPanel({ onAuthenticated }: { onAuthenticated: (session: Session) =
 function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [families, setFamilies] = React.useState<FamilyContext[]>([]);
+  const [familiesLoading, setFamiliesLoading] = React.useState(true);
+  const [familiesError, setFamiliesError] = React.useState('');
+  const [refresh, setRefresh] = React.useState(0);
+
+  React.useEffect(() => {
+    const abort = new AbortController();
+    setFamiliesLoading(true);
+    setFamiliesError('');
+    setFamilies([]);
+    fetchMyFamilies(abort.signal)
+      .then(result => {
+        if (!abort.signal.aborted) setFamilies(result);
+      })
+      .catch((cause: unknown) => {
+        if (!abort.signal.aborted) {
+          setFamiliesError(cause instanceof Error ? cause.message : 'Error al comprobar los permisos.');
+        }
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setFamiliesLoading(false);
+      });
+
+    return () => abort.abort();
+  }, [refresh]);
 
   async function logout() {
     if (busy) return;
@@ -158,8 +184,28 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
       </header>
       <section className="login-card" aria-label="Sesión activa">
         <h2>Autenticación correcta</h2>
-        <p>Symfony ha confirmado tu sesión. La plataforma todavía no ha consultado los permisos de esta cuenta.</p>
-        <div className="notice">No se asigna automáticamente el rol de tutor o alumno. El portal familiar estará disponible cuando se comprueben las membresías.</div>
+        <p>Symfony ha confirmado tu sesión. Los permisos siguientes se consultan directamente al servidor.</p>
+        {familiesLoading && <p role="status">Comprobando tus familias…</p>}
+        {familiesError && <div className="error-message" role="alert">
+          {familiesError}
+          <button className="button secondary" type="button" onClick={() => setRefresh(value => value + 1)}>Reintentar</button>
+        </div>}
+        {!familiesLoading && !familiesError && families.length === 0 &&
+          <div className="notice">Tu cuenta aún no tiene una familia activa asignada. No se muestran datos académicos.</div>}
+        {!familiesLoading && !familiesError && families.length > 0 &&
+          <section aria-label="Tus familias verificadas">
+            <h2>Familias vinculadas a tu cuenta</h2>
+            <div className="activities">
+              {families.map(family => <article className="activity" key={family.familyId}>
+                <span className="activity-details">
+                  <b>{family.role === 'guardian' ? 'Acceso de tutor verificado' : 'Acceso de alumno verificado'}</b>
+                  <span>Familia: <code>{family.familyId}</code></span>
+                  <span>La consulta de actividades reales todavía no está habilitada.</span>
+                </span>
+              </article>)}
+            </div>
+          </section>}
+        <div className="notice">Los roles provienen de la membresía almacenada en el servidor. No se muestran datos personales de menores.</div>
         {error && <p role="alert" className="error-message">{error}</p>}
       </section>
     </main>
