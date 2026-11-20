@@ -32,7 +32,7 @@ final class EvaluableMaterialSelectorTest extends TestCase
 
     public function testDuplicateMaterialIdentifiersAreRejected(): void
     {
-        $this->expectException(\\InvalidArgumentException::class);
+        $this->expectException(\InvalidArgumentException::class);
 
         (new EvaluableMaterialSelector())->select('math', false, [
             new Topic('equations', 'math', TeachingStatus::Completed),
