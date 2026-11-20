@@ -14,7 +14,7 @@ final class LoginPayloadGuardTest extends TestCase
 {
     private function inspect(string $body, string $contentType = 'application/json'): ?int
     {
-        $kernel = $this->createMock(HttpKernelInterface::class);
+        $kernel = $this->createStub(HttpKernelInterface::class);
         $request = Request::create('/api/auth/login', 'POST', [], [], [], [
             'CONTENT_TYPE' => $contentType,
         ], $body);
