@@ -23,3 +23,8 @@ api_family_resource_access:
   requirements:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     resourceId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_my_family_contexts:
+  path: /api/auth/families
+  controller: AcademIA\Http\MyFamilyContextsController
+  methods: [GET]

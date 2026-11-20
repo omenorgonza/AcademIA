@@ -110,11 +110,15 @@ assert_code() {
 }
 
 assert_code 401 "$(request_code "$own")" 'Anonymous denial'
+assert_code 401 "$(request_code "$base/api/auth/families")" 'Anonymous family contexts denied'
 
 assert_code 200 "$(request_code -c "$parent_cookies" -H 'Content-Type: application/json' -X POST \
   -d '{"email":"guardian-smoke@example.invalid","password":"Guardian-smoke-password-123"}' \
   "$base/api/auth/login")" 'Guardian login'
 
+assert_code 200 "$(request_code -b "$parent_cookies" "$base/api/auth/families?actorId=$student&role=student")" 'Server-derived guardian family'
+grep -q "\"familyId\":\"$family_a\",\"role\":\"guardian\"" "$body_file"
+if grep -q "$family_b" "$body_file"; then echo "Foreign family leaked to guardian"; exit 1; fi
 assert_code 200 "$(request_code -b "$parent_cookies" "$own")" 'Guardian own family'
 grep -q '"allowed":true' "$body_file"
 
@@ -127,6 +131,9 @@ assert_code 200 "$(request_code -c "$student_cookies" -H 'Content-Type: applicat
   -d '{"email":"student-smoke@example.invalid","password":"Student-smoke-password-123"}' \
   "$base/api/auth/login")" 'Student login'
 
+assert_code 200 "$(request_code -b "$student_cookies" "$base/api/auth/families?role=guardian")" 'Server-derived student family'
+grep -q "\"familyId\":\"$family_a\",\"role\":\"student\"" "$body_file"
+if grep -q '"role":"guardian"' "$body_file"; then echo "Role spoofing succeeded"; exit 1; fi
 assert_code 200 "$(request_code -b "$student_cookies" "$own")" 'Student own resource'
 assert_code 404 "$(request_code -b "$student_cookies" "$sibling")" 'Student sibling isolation'
 assert_code 404 "$(request_code -b "$student_cookies" "$sibling?userId=$guardian&role=guardian")" 'Spoofed guardian identity ignored'
@@ -142,5 +149,7 @@ php -r '
 '
 
 assert_code 404 "$(request_code -b "$parent_cookies" "$own")" 'Revoked guardian membership'
+assert_code 200 "$(request_code -b "$parent_cookies" "$base/api/auth/families")" 'Revoked membership list'
+grep -q '"families":\[\]' "$body_file"
 
 echo "Family HTTP smoke passed: anonymous, guardian, student, cross-family, sibling and revoked membership."
