@@ -32,3 +32,5 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalAccountRepository
 
   AcademIA\Identity\PasswordAuthenticationService: ~
+
+  AcademIA\Infrastructure\Security\DbalUserProvider: ~

@@ -1,2 +1,7 @@
 framework:
   secret: '%env(APP_SECRET)%'
+  session:
+    cookie_httponly: true
+    cookie_samesite: strict
+    cookie_secure: auto
+    name: ACADEMIA_SESSION

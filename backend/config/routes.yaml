@@ -2,3 +2,16 @@ api_health:
   path: /api/health
   controller: AcademIA\Http\HealthController
   methods: [GET]
+
+api_authenticated_user:
+  path: /api/auth/me
+  controller: AcademIA\Http\AuthenticatedUserController
+  methods: [GET]
+
+api_auth_login:
+  path: /api/auth/login
+  methods: [POST]
+
+api_auth_logout:
+  path: /api/auth/logout
+  methods: [POST]
