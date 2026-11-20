@@ -34,3 +34,5 @@ services:
   AcademIA\Identity\PasswordAuthenticationService: ~
 
   AcademIA\Infrastructure\Security\DbalUserProvider: ~
+
+  AcademIA\Access\ResourceAccessService: ~
