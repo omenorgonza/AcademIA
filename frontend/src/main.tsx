@@ -130,7 +130,7 @@ function LoginPanel({ onAuthenticated }: { onAuthenticated: (session: Session) =
   );
 }
 
-function AuthenticatedHome({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
+function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
 
@@ -159,7 +159,6 @@ function AuthenticatedHome({ session, onSignedOut }: { session: Session; onSigne
       <section className="login-card" aria-label="Sesión activa">
         <h2>Autenticación correcta</h2>
         <p>Symfony ha confirmado tu sesión. La plataforma todavía no ha consultado los permisos de esta cuenta.</p>
-        <p className="muted small">Identificador de sesión de usuario: <code>{session.userId}</code></p>
         <div className="notice">No se asigna automáticamente el rol de tutor o alumno. El portal familiar estará disponible cuando se comprueben las membresías.</div>
         {error && <p role="alert" className="error-message">{error}</p>}
       </section>
@@ -205,7 +204,7 @@ function App() {
   }
 
   if (session) {
-    return <AuthenticatedHome session={session} onSignedOut={() => setSession(null)} />;
+    return <AuthenticatedHome onSignedOut={() => setSession(null)} />;
   }
 
   if (preview) {
