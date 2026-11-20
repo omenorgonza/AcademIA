@@ -2,6 +2,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+if [[ "${CI:-}" != "true" ]]; then
+  echo "HTTP smoke scripts are only authorized against the disposable CI test database." >&2
+  exit 1
+fi
 : "${DATABASE_URL:?DATABASE_URL required}"
 : "${APP_SECRET:?APP_SECRET required}"
 

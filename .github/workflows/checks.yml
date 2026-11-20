@@ -48,6 +48,9 @@ jobs:
       - name: HTTP authentication and session smoke test
         run: bash bin/auth-http-smoke.sh
         working-directory: backend
+      - name: HTTP family isolation smoke test
+        run: bash bin/family-http-smoke.sh
+        working-directory: backend
 
   frontend:
     runs-on: ubuntu-latest

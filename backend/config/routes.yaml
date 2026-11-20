@@ -15,3 +15,11 @@ api_auth_login:
 api_auth_logout:
   path: /api/auth/logout
   methods: [POST]
+
+api_family_resource_access:
+  path: /api/families/{familyId}/resources/{resourceId}/access
+  controller: AcademIA\Http\FamilyResourceAccessController
+  methods: [GET]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    resourceId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
