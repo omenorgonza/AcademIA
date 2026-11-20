@@ -7,7 +7,9 @@ namespace AcademIA\Http;
 use AcademIA\Infrastructure\Security\DatabaseUser;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Attribute\AsController;
 
+#[AsController]
 final readonly class AuthenticatedUserController
 {
     public function __construct(private Security $security)
