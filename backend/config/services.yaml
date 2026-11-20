@@ -36,3 +36,8 @@ services:
   AcademIA\Infrastructure\Security\DbalUserProvider: ~
 
   AcademIA\Access\ResourceAccessService: ~
+
+  AcademIA\Access\FamilyContextRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalFamilyContextRepository
+
+  AcademIA\Access\ListMyFamilyContexts: ~
