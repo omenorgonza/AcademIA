@@ -31,6 +31,9 @@ jobs:
           php-version: '8.4'
           extensions: pdo_pgsql, pgsql
           coverage: none
+      - name: Validate committed Composer manifest and lock
+        run: composer validate --strict --no-check-publish
+        working-directory: backend
       - run: composer install --no-interaction --prefer-dist
         working-directory: backend
       - name: PHP syntax validation
