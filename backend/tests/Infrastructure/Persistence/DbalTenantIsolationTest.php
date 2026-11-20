@@ -11,7 +11,7 @@ use AcademIA\Access\ResourceNotAccessible;
 use AcademIA\Infrastructure\Persistence\DbalAcademicResourceRepository;
 use AcademIA\Infrastructure\Persistence\DbalFamilyMembershipRepository;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
+use AcademIA\Infrastructure\Persistence\ConnectionFactory;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use PHPUnit\Framework\TestCase;
 
@@ -27,7 +27,7 @@ final class DbalTenantIsolationTest extends TestCase
             self::markTestSkipped('Integration database not configured.');
         }
 
-        $this->connection = DriverManager::getConnection(['url' => $url]);
+        $this->connection = ConnectionFactory::create($url);
         $this->connection->beginTransaction();
         $this->service = new ResourceAccessService(
             new DbalFamilyMembershipRepository($this->connection),
