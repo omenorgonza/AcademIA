@@ -19,6 +19,29 @@ final class EvaluableMaterialSelectorTest extends TestCase
         ], ['a','b','c']);
         self::assertSame(['1'], array_map(static fn(StudyMaterial $m): string => $m->id,$result));
     }
+    public function testInProgressTopicsAreExcludedUntilSpecificCoverageIsApproved(): void
+    {
+        $result = (new EvaluableMaterialSelector())->select('math', false, [
+            new Topic('equations', 'math', TeachingStatus::InProgress),
+        ], [
+            new StudyMaterial('approved-notes', 'equations', MaterialStatus::Validated),
+        ], ['equations']);
+
+        self::assertSame([], $result);
+    }
+
+    public function testDuplicateMaterialIdentifiersAreRejected(): void
+    {
+        $this->expectException(\\InvalidArgumentException::class);
+
+        (new EvaluableMaterialSelector())->select('math', false, [
+            new Topic('equations', 'math', TeachingStatus::Completed),
+        ], [
+            new StudyMaterial('same', 'equations', MaterialStatus::Validated),
+            new StudyMaterial('same', 'equations', MaterialStatus::Validated),
+        ], ['equations']);
+    }
+
     public function testCumulativeOnlyIncludesMarkedTopics(): void
     {
         $result=(new EvaluableMaterialSelector())->select('math', true, [
