@@ -1,38 +1,245 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { fetchSession, signIn, signOut, type Session } from './session';
 import './styles.css';
 
-type Activity = { subject: string; title: string; minutes: number; category: 'Entrega' | 'Examen' | 'Refuerzo' | 'Lectura' };
+type PreviewRole = 'guardian' | 'student';
+type Activity = {
+  subject: string;
+  title: string;
+  minutes: number;
+  category: 'Entrega' | 'Examen' | 'Refuerzo' | 'Lectura';
+};
 
-const demo: Activity[] = [
+const activities: Activity[] = [
   { subject: 'Matemáticas', title: 'Resolver ejercicios para entregar', minutes: 25, category: 'Entrega' },
   { subject: 'Física y Química', title: 'Preparar examen del viernes', minutes: 35, category: 'Examen' },
   { subject: 'Italiano', title: 'Revisión de verbos irregulares', minutes: 20, category: 'Refuerzo' },
-  { subject: 'Lengua', title: 'Lectura y preguntas de comprensión', minutes: 15, category: 'Lectura' },
+  { subject: 'Lengua', title: 'Lectura y comprensión', minutes: 15, category: 'Lectura' },
 ];
 
-function App() {
+function DemoDashboard({ role, onExit }: { role: PreviewRole; onExit: () => void }) {
   const [completed, setCompleted] = React.useState<number[]>([]);
-  const total = demo.reduce((sum, activity) => sum + activity.minutes, 0);
-  const finished = demo.reduce((sum, activity, index) => sum + (completed.includes(index) ? activity.minutes : 0), 0);
+  const studentMode = role === 'student';
+  const total = activities.reduce((sum, activity) => sum + activity.minutes, 0);
+  const finished = activities.reduce(
+    (sum, activity, index) => sum + (completed.includes(index) ? activity.minutes : 0),
+    0,
+  );
 
-  return <main className="layout">
-    <header><div><p className="eyebrow">AcademIA · Demostración</p><h1>Tu plan de hoy</h1><p>Una sesión a la vez, a tu ritmo.</p></div><span className="pill">2.º ESO</span></header>
-    <section className="stats" aria-label="Resumen semanal">
-      <article><small>Tiempo previsto</small><strong>{total} min</strong></article>
-      <article><small>Completado</small><strong>{finished} min</strong></article>
-      <article><small>Kudos (demo)</small><strong>{completed.length * 10} ★</strong></article>
-    </section>
-    <section><h2>Actividades</h2><p className="muted">Primero las entregas y exámenes. Los datos son ilustrativos y no se guardan.</p>
-      <div className="activities">{demo.map((activity, index) => <label className="activity" key={index}>
-        <input type="checkbox" checked={completed.includes(index)} onChange={() => setCompleted(current => current.includes(index) ? current.filter(i => i !== index) : [...current, index])} />
-        <span><b>{activity.subject}</b><span>{activity.title}</span></span>
-        <span className="right"><em>{activity.category}</em><small>{activity.minutes} min</small></span>
-      </label>)}</div>
-    </section>
-    <aside><h2>Áreas que reforzar</h2><div className="tags"><span>Italiano · alta</span><span>Matemáticas</span><span>Lengua</span></div></aside>
-    <footer>Prototipo sin autenticación, backend conectado ni evaluaciones reales. No introducir datos personales.</footer>
-  </main>;
+  return (
+    <main className="layout">
+      <header className="app-header">
+        <div>
+          <p className="eyebrow">AcademIA · Vista ilustrativa</p>
+          <h1>{studentMode ? 'Tu plan de hoy' : 'Seguimiento familiar'}</h1>
+          <p>{studentMode ? 'Una sesión a la vez, a tu ritmo.' : 'Una vista clara de tareas y próximas entregas.'}</p>
+        </div>
+        <button className="button secondary" type="button" onClick={onExit}>Salir de la demo</button>
+      </header>
+
+      <div className="notice" role="status">
+        <strong>Demostración con datos ficticios.</strong> Esta vista no está vinculada a ningún alumno, cuenta o permiso real.
+      </div>
+
+      <div className="role-tabs" aria-label="Vistas de demostración">
+        <span>{studentMode ? 'Vista del alumno · 2.º ESO' : 'Vista del tutor · 2.º ESO'}</span>
+      </div>
+
+      <section className="stats" aria-label="Resumen de ejemplo">
+        <article><small>Tiempo previsto</small><strong>{total} min</strong></article>
+        <article><small>Completado en esta pantalla</small><strong>{finished} min</strong></article>
+        <article>
+          <small>{studentMode ? 'Kudos de ejemplo' : 'Actividades de ejemplo'}</small>
+          <strong>{studentMode ? `${completed.length * 10} ★` : activities.length}</strong>
+        </article>
+      </section>
+
+      <section>
+        <h2>{studentMode ? 'Actividades' : 'Plan de estudio de ejemplo'}</h2>
+        <p className="muted">Primero, las entregas y exámenes. Los cambios se pierden al salir de esta pantalla.</p>
+        <div className="activities">
+          {activities.map((activity, index) => (
+            <label className="activity" key={activity.subject}>
+              <input
+                type="checkbox"
+                checked={completed.includes(index)}
+                onChange={() => setCompleted(current =>
+                  current.includes(index) ? current.filter(i => i !== index) : [...current, index]
+                )}
+              />
+              <span className="activity-details"><b>{activity.subject}</b><span>{activity.title}</span></span>
+              <span className="right"><em>{activity.category}</em><small>{activity.minutes} min</small></span>
+            </label>
+          ))}
+        </div>
+      </section>
+
+      <aside>
+        <h2>{studentMode ? 'Áreas que reforzar' : 'Seguimiento ilustrativo'}</h2>
+        <div className="tags"><span>Italiano · alta</span><span>Matemáticas</span><span>Lengua</span></div>
+      </aside>
+      <footer>No introducir nombres, calificaciones ni información personal en esta demostración.</footer>
+    </main>
+  );
 }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+function LoginPanel({ onAuthenticated }: { onAuthenticated: (session: Session) => void }) {
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+
+    setBusy(true);
+    setError('');
+    try {
+      const session = await signIn({ email, password });
+      setPassword('');
+      onAuthenticated(session);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se ha podido iniciar sesión.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="login-card" aria-labelledby="login-heading">
+      <p className="eyebrow">Acceso seguro · En desarrollo</p>
+      <h2 id="login-heading">Iniciar sesión</h2>
+      <p>El acceso requiere una cuenta creada previamente en el servidor. El registro familiar todavía no está disponible.</p>
+      <form onSubmit={submit}>
+        <label htmlFor="login-email">Correo electrónico</label>
+        <input id="login-email" type="email" autoComplete="username" value={email}
+          onChange={event => setEmail(event.target.value)} maxLength={254} required disabled={busy} />
+        <label htmlFor="login-password">Contraseña</label>
+        <input id="login-password" type="password" autoComplete="current-password" value={password}
+          onChange={event => setPassword(event.target.value)} minLength={12} maxLength={72}
+          required disabled={busy} />
+        {error && <p role="alert" className="error-message">{error}</p>}
+        <button className="button primary" type="submit" disabled={busy}>
+          {busy ? 'Comprobando…' : 'Entrar'}
+        </button>
+      </form>
+      <p className="muted small">La contraseña no se guarda en el navegador. El servidor gestiona la sesión.</p>
+    </section>
+  );
+}
+
+function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  async function logout() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await signOut();
+      onSignedOut();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se ha podido cerrar sesión.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="layout">
+      <header className="app-header">
+        <div><p className="eyebrow">AcademIA · Sesión verificada</p><h1>Sesión iniciada</h1></div>
+        <button className="button secondary" type="button" onClick={logout} disabled={busy}>
+          {busy ? 'Saliendo…' : 'Cerrar sesión'}
+        </button>
+      </header>
+      <section className="login-card" aria-label="Sesión activa">
+        <h2>Autenticación correcta</h2>
+        <p>Symfony ha confirmado tu sesión. La plataforma todavía no ha consultado los permisos de esta cuenta.</p>
+        <div className="notice">No se asigna automáticamente el rol de tutor o alumno. El portal familiar estará disponible cuando se comprueben las membresías.</div>
+        {error && <p role="alert" className="error-message">{error}</p>}
+      </section>
+    </main>
+  );
+}
+
+function App() {
+  const [session, setSession] = React.useState<Session | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
+  const [preview, setPreview] = React.useState<PreviewRole | null>(null);
+  const [retry, setRetry] = React.useState(0);
+
+  React.useEffect(() => {
+    const abort = new AbortController();
+    setLoading(true);
+    setError('');
+
+    fetchSession(abort.signal)
+      .then(user => {
+        if (!abort.signal.aborted) setSession(user);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setError('No se puede conectar con Symfony. Comprueba que la API está iniciada en el puerto 8000.');
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setLoading(false);
+      });
+
+    return () => abort.abort();
+  }, [retry]);
+
+  if (loading) {
+    return <main className="layout"><p role="status">Comprobando sesión con AcademIA…</p></main>;
+  }
+
+  if (session) {
+    return <AuthenticatedHome onSignedOut={() => setSession(null)} />;
+  }
+
+  if (preview) {
+    return <DemoDashboard role={preview} onExit={() => setPreview(null)} />;
+  }
+
+  if (error) {
+    return <main className="layout"><h1>Conexión no disponible</h1><p role="alert">{error}</p>
+      <button className="button primary" type="button" onClick={() => setRetry(previous => previous + 1)}>Reintentar</button>
+      <p className="muted">La sesión no se puede verificar. Puedes explorar únicamente las vistas con datos ficticios:</p>
+      <div className="demo-actions">
+        <button className="button secondary" type="button" onClick={() => setPreview('guardian')}>Vista de tutor (demo)</button>
+        <button className="button secondary" type="button" onClick={() => setPreview('student')}>Vista de alumno (demo)</button>
+      </div>
+    </main>;
+  }
+
+  return (
+    <main className="layout landing">
+      <header className="app-header">
+        <div><p className="eyebrow">AcademIA</p><h1>Aprender con un plan claro.</h1>
+          <p>Una plataforma familiar de apoyo al estudio, paso a paso.</p></div>
+        <span className="pill">Prototipo</span>
+      </header>
+      <div className="landing-grid">
+        <LoginPanel onAuthenticated={setSession} />
+        <section className="demo-card" aria-labelledby="demo-heading">
+          <p className="eyebrow">Descubre el proyecto</p>
+          <h2 id="demo-heading">Explorar las vistas de ejemplo</h2>
+          <p>Sin cuenta, sin datos reales y sin guardar información personal.</p>
+          <div className="demo-actions">
+            <button className="button primary" type="button" onClick={() => setPreview('guardian')}>Vista de tutor (demo)</button>
+            <button className="button secondary" type="button" onClick={() => setPreview('student')}>Vista de alumno (demo)</button>
+          </div>
+          <p className="muted small">Estas vistas no dan acceso a recursos de ninguna familia.</p>
+        </section>
+      </div>
+      <footer>Versión de desarrollo. No introducir datos personales de menores hasta completar la seguridad y el consentimiento parental.</footer>
+    </main>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <React.StrictMode><App /></React.StrictMode>,
+);
