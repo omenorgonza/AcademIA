@@ -27,3 +27,8 @@ services:
 
   AcademIA\Infrastructure\Security\:
     resource: '../src/Infrastructure/Security/'
+
+  AcademIA\Identity\AccountRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalAccountRepository
+
+  AcademIA\Identity\PasswordAuthenticationService: ~
