@@ -26,3 +26,15 @@
 - Las pruebas de GitHub Actions complementan, pero no sustituyen, las dos revisiones previas.
 
 **Nota histórica:** La PR #1 se abrió antes de que se estableciera esta regla. Debe completar ambas revisiones antes de considerarla lista para merge.
+
+
+## Auditoría intensiva por hitos
+Además de las dos revisiones obligatorias de cada PR, realizar **una tercera revisión intensiva** antes de cada tercera PR (3, 6, 9, etc.) o al cerrar un módulo importante, lo que ocurra antes. Incluye:
+- Modelo de amenazas y privacidad (especialmente datos de menores).
+- Integridad de datos, límites entre familias y posibles escaladas de privilegios.
+- Pruebas de integración con servicios reales y regresión de fases anteriores.
+- Seguridad de dependencias, secretos y configuración de despliegue.
+- Informe escrito con hallazgos, riesgo, correcciones y limitaciones pendientes.
+
+La auditoría intensiva no autoriza automáticamente el despliegue público. Si existen controles críticos pendientes, el módulo debe quedar inaccesible para datos reales hasta completarlos.
+

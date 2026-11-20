@@ -2,5 +2,22 @@ services:
   _defaults:
     autowire: true
     autoconfigure: true
+
   AcademIA\Http\:
     resource: '../src/Http/'
+
+  AcademIA\Access\FamilyAccessPolicy: ~
+
+  AcademIA\Access\FamilyMembershipRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalFamilyMembershipRepository
+
+  AcademIA\Access\AcademicResourceRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalAcademicResourceRepository
+
+  AcademIA\Infrastructure\Persistence\:
+    resource: '../src/Infrastructure/Persistence/'
+
+  Doctrine\DBAL\Connection:
+    factory: ['AcademIA\Infrastructure\Persistence\ConnectionFactory', 'create']
+    arguments:
+      - '%env(DATABASE_URL)%'
