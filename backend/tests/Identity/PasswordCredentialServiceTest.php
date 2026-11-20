@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AcademIA\Tests\Identity;
 
-use AcademIA\Identity\PasswordCredentialService;
+use AcademIA\Infrastructure\Security\SymfonyCredentialHasher;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -12,7 +12,7 @@ final class PasswordCredentialServiceTest extends TestCase
 {
     public function testHashesAndVerifiesButNeverPersistsPlaintext(): void
     {
-        $service = new PasswordCredentialService();
+        $service = new SymfonyCredentialHasher();
         $plaintext = 'A-long-test-passphrase-123';
         $hash = $service->hash($plaintext);
 
@@ -23,7 +23,7 @@ final class PasswordCredentialServiceTest extends TestCase
 
     public function testTwoHashesOfTheSamePasswordDiffer(): void
     {
-        $service = new PasswordCredentialService();
+        $service = new SymfonyCredentialHasher();
         $password = 'Another-example-passphrase-123';
 
         self::assertNotSame($service->hash($password), $service->hash($password));
@@ -32,18 +32,18 @@ final class PasswordCredentialServiceTest extends TestCase
     public function testShortPasswordsAreRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        (new PasswordCredentialService())->hash('short');
+        (new SymfonyCredentialHasher())->hash('short');
     }
 
     public function testVeryLongPasswordsAreRejectedWithoutHashing(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        (new PasswordCredentialService())->hash(str_repeat('a', 1000));
+        (new SymfonyCredentialHasher())->hash(str_repeat('a', 1000));
     }
 
     public function testInvalidLengthNeverAuthenticates(): void
     {
-        $service = new PasswordCredentialService();
+        $service = new SymfonyCredentialHasher();
         $hash = $service->hash('Valid-passphrase-123');
 
         self::assertFalse($service->verify($hash, ''));
@@ -52,7 +52,7 @@ final class PasswordCredentialServiceTest extends TestCase
 
     public function testNewHashDoesNotNeedRehash(): void
     {
-        $service = new PasswordCredentialService();
+        $service = new SymfonyCredentialHasher();
         self::assertFalse($service->needsRehash($service->hash('Valid-passphrase-123')));
     }
 }
