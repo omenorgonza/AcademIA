@@ -119,6 +119,23 @@ final class DbalTenantIsolationTest extends TestCase
         );
     }
 
+    public function testStudentMembershipCannotPointAtAnotherUsersProfile(): void
+    {
+        $this->connection->insert('app_user', [
+            'id' => self::id(11),
+            'email' => 'intruder@example.invalid',
+            'password_hash' => 'not-a-password',
+        ]);
+
+        $this->expectException(ForeignKeyConstraintViolationException::class);
+        $this->connection->insert('family_membership', [
+            'family_id' => self::id(1),
+            'user_id' => self::id(11),
+            'role' => 'student',
+            'student_id' => self::id(6),
+        ]);
+    }
+
     public function testDatabaseRefusesCrossFamilyStudentReference(): void
     {
         $this->expectException(ForeignKeyConstraintViolationException::class);
