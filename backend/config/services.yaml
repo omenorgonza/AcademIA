@@ -21,3 +21,9 @@ services:
     factory: ['AcademIA\Infrastructure\Persistence\ConnectionFactory', 'create']
     arguments:
       - '%env(DATABASE_URL)%'
+
+  AcademIA\Identity\CredentialHasher:
+    alias: AcademIA\Infrastructure\Security\SymfonyCredentialHasher
+
+  AcademIA\Infrastructure\Security\:
+    resource: '../src/Infrastructure/Security/'
