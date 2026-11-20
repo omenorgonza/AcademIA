@@ -13,6 +13,7 @@ use AcademIA\Infrastructure\Persistence\DbalFamilyMembershipRepository;
 use Doctrine\DBAL\Connection;
 use AcademIA\Infrastructure\Persistence\ConnectionFactory;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\TestCase;
 
 final class DbalTenantIsolationTest extends TestCase
@@ -94,6 +95,7 @@ final class DbalTenantIsolationTest extends TestCase
             'family_membership',
             ['is_active' => false],
             ['family_id' => self::id(1), 'user_id' => self::id(3)],
+            ['is_active' => ParameterType::BOOLEAN],
         );
 
         $this->expectException(ResourceNotAccessible::class);
@@ -108,6 +110,7 @@ final class DbalTenantIsolationTest extends TestCase
             'app_user',
             ['is_active' => false],
             ['id' => self::id(3)],
+            ['is_active' => ParameterType::BOOLEAN],
         );
 
         $this->expectException(ResourceNotAccessible::class);
