@@ -1,18 +1,27 @@
-# Codespaces local preview
+# GitHub Codespaces — preview and recovery
 
-The `.devcontainer` configuration starts the React demo (5173) and Symfony health API (8000) on each Codespace start, after setup has installed dependencies. The VS Code Ports panel shows the forwarded private URLs.
+The Codespace uses Docker Compose to provision PHP 8.4 and PostgreSQL 17. The Docker engine runs on the Codespaces host; `docker` is not necessarily installed inside the workspace.
 
-Commands to inspect:
+## Recover from a devcontainer configuration error
+1. Open the Codespace in recovery mode and its terminal.
+2. Run `git fetch origin && git switch main && git pull --ff-only origin main` after the recovery fix is merged.
+3. Run **Codespaces: Rebuild Container** from the VS Code command palette.
+4. If it fails again, check **View > Output** → **GitHub Codespaces** or **Dev Containers**, and share the first actual error with nearby creation-log lines.
+
+Do not use a rebuild option that deletes volumes, and do not delete the Codespace: PostgreSQL data should persist.
+
+## Start the demo manually
 ```bash
-curl -i http://127.0.0.1:8000/api/health
-curl -I http://127.0.0.1:5173/
-docker compose -f .devcontainer/compose.yaml ps
+cd /workspaces/AcademIA/frontend
+npm install
+npm run dev -- --host 0.0.0.0
 ```
 
-If the Docker command is unavailable, rebuild the devcontainer after pulling the branch to enable the Docker-outside-of-Docker feature. The Docker engine runs on the Codespace host.
+In another terminal:
+```bash
+cd /workspaces/AcademIA/backend
+composer install
+php -S 0.0.0.0:8000 -t public public/index.php
+```
 
-Log files:
-- `/tmp/academia-api.log`
-- `/tmp/academia-frontend.log`
-
-**Never set Codespaces ports to public or upload real minors' records** until authentication, parental consent and authorization have been completed and audited.
+Open ports 5173 (React) and 8000 (Symfony) in the Ports pane, keeping both **Private**. Verify the API at `/api/health`. The current frontend is a demonstration with fictitious data. Do not upload real minors' information.
