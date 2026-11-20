@@ -196,19 +196,23 @@ function App() {
     return <main className="layout"><p role="status">Comprobando sesión con AcademIA…</p></main>;
   }
 
-  if (error) {
-    return <main className="layout"><h1>Conexión no disponible</h1><p role="alert">{error}</p>
-      <button className="button primary" type="button" onClick={() => setRetry(previous => previous + 1)}>Reintentar</button>
-      <p className="muted">La aplicación no mostrará una sesión ficticia como si estuviera autenticada.</p>
-    </main>;
-  }
-
   if (session) {
     return <AuthenticatedHome onSignedOut={() => setSession(null)} />;
   }
 
   if (preview) {
     return <DemoDashboard role={preview} onExit={() => setPreview(null)} />;
+  }
+
+  if (error) {
+    return <main className="layout"><h1>Conexión no disponible</h1><p role="alert">{error}</p>
+      <button className="button primary" type="button" onClick={() => setRetry(previous => previous + 1)}>Reintentar</button>
+      <p className="muted">La sesión no se puede verificar. Puedes explorar únicamente las vistas con datos ficticios:</p>
+      <div className="demo-actions">
+        <button className="button secondary" type="button" onClick={() => setPreview('guardian')}>Vista de tutor (demo)</button>
+        <button className="button secondary" type="button" onClick={() => setPreview('student')}>Vista de alumno (demo)</button>
+      </div>
+    </main>;
   }
 
   return (
