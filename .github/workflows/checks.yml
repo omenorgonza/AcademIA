@@ -2,22 +2,47 @@ name: checks
 on:
   push:
   pull_request:
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: academia_test
+          POSTGRES_USER: academia
+          POSTGRES_PASSWORD: ci-local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U academia -d academia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: test
+      APP_SECRET: test-secret-not-for-production
+      DATABASE_URL: postgresql://academia:ci-local-only@127.0.0.1:5432/academia_test?serverVersion=17
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          extensions: pdo_pgsql, pgsql
           coverage: none
       - run: composer install --no-interaction --prefer-dist
         working-directory: backend
       - name: PHP syntax validation
-        run: find src tests config public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find src tests config public bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l
         working-directory: backend
-      - run: composer test
+      - name: Prepare PostgreSQL schema
+        run: php bin/migrate.php
         working-directory: backend
+      - name: Domain, HTTP and DB integration regression tests
+        run: composer test
+        working-directory: backend
+
   frontend:
     runs-on: ubuntu-latest
     steps:
