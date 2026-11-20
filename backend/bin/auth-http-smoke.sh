@@ -75,4 +75,25 @@ php -r '
 status="$(request_code -b "$cookie_jar" "$base/api/auth/me")"
 [[ "$status" == "401" ]] || { echo "Disabled user expected 401, got $status"; cat "$response_body"; exit 1; }
 
-echo "HTTP security smoke test passed: health, anonymous denial, bad password, login, session, revocation."
+
+# Restore the test account and test explicit logout from a fresh session.
+php -r '
+  require "vendor/autoload.php";
+  $db = AcademIA\Infrastructure\Persistence\ConnectionFactory::create(getenv("DATABASE_URL"));
+  $db->update("app_user", ["is_active" => true],
+    ["id" => "00000000-0000-4000-8000-000000000999"],
+    ["is_active" => Doctrine\DBAL\ParameterType::BOOLEAN]);
+'
+
+status="$(request_code -c "$cookie_jar" -H 'Content-Type: application/json' -X POST \
+  -d '{"email":"smoke-auth@example.invalid","password":"Long-smoke-passphrase-123"}' \
+  "$base/api/auth/login")"
+[[ "$status" == "200" ]] || { echo "Re-login expected 200, got $status"; cat "$response_body"; exit 1; }
+
+status="$(request_code -b "$cookie_jar" -X POST "$base/api/auth/logout")"
+[[ "$status" == "302" || "$status" == "204" ]] || { echo "Logout expected 302 or 204, got $status"; cat "$response_body"; exit 1; }
+
+status="$(request_code -b "$cookie_jar" "$base/api/auth/me")"
+[[ "$status" == "401" ]] || { echo "Post logout expected 401, got $status"; cat "$response_body"; exit 1; }
+
+echo "HTTP security smoke test passed: health, denial, login, session, revocation and logout."
