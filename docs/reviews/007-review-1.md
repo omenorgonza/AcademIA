@@ -4,7 +4,7 @@
 
 **Fix:** The full Composer lock was generated from current `composer.json` on PHP 8.4 in GitHub Actions and committed to the repository. Removed the temporary lock-generation workflow immediately after obtaining the file.
 
-**Prevention:** `composer validate --strict --no-check-publish` now executes before installation. PRs which change dependencies without updating the lock file fail CI.
+**Prevention:** `composer validate --no-check-publish` now executes before installation. PRs which change dependencies without updating the lock file fail CI.
 
 **Scope/security:** No web/API endpoints, student records, authorization policies or credentials were modified. Package resolution takes place through trusted Composer upstreams using the Composer ecosystem and its integrity metadata.
 
