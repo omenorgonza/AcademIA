@@ -13,6 +13,9 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --prefer-dist
         working-directory: backend
+      - name: PHP syntax validation
+        run: find src tests config public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        working-directory: backend
       - run: composer test
         working-directory: backend
   frontend:
