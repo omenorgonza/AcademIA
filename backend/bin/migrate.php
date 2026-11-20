@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Doctrine\DBAL\DriverManager;
+use AcademIA\Infrastructure\Persistence\ConnectionFactory;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -14,7 +14,7 @@ if ($url === '' || !in_array($environment, ['dev', 'test'], true)) {
     exit(1);
 }
 
-$connection = DriverManager::getConnection(['url' => $url]);
+$connection = ConnectionFactory::create($url);
 $sql = file_get_contents(dirname(__DIR__) . '/migrations/Version202611200001.sql');
 
 if ($sql === false) {
