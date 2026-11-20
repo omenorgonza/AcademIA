@@ -120,6 +120,7 @@ grep -q '"allowed":true' "$body_file"
 
 assert_code 404 "$(request_code -b "$parent_cookies" "$foreign")" 'Another family'
 assert_code 404 "$(request_code -b "$parent_cookies" "$missing")" 'Foreign resource in own family'
+assert_code 404 "$(request_code -b "$parent_cookies" "$base/api/families/not-a-valid-uuid/resources/$resource_self/access")" 'Invalid family UUID'
 assert_code 200 "$(request_code -b "$parent_cookies" "$sibling")" 'Guardian may read sibling resource'
 
 assert_code 200 "$(request_code -c "$student_cookies" -H 'Content-Type: application/json' -X POST \
@@ -128,6 +129,7 @@ assert_code 200 "$(request_code -c "$student_cookies" -H 'Content-Type: applicat
 
 assert_code 200 "$(request_code -b "$student_cookies" "$own")" 'Student own resource'
 assert_code 404 "$(request_code -b "$student_cookies" "$sibling")" 'Student sibling isolation'
+assert_code 404 "$(request_code -b "$student_cookies" "$sibling?userId=$guardian&role=guardian")" 'Spoofed guardian identity ignored'
 assert_code 404 "$(request_code -b "$student_cookies" "$foreign")" 'Student foreign family isolation'
 
 php -r '
