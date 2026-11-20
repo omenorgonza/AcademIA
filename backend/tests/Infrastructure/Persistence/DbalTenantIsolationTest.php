@@ -102,6 +102,20 @@ final class DbalTenantIsolationTest extends TestCase
         );
     }
 
+    public function testDeactivatedUserLosesAccessEvenWithActiveMembership(): void
+    {
+        $this->connection->update(
+            'app_user',
+            ['is_active' => false],
+            ['id' => self::id(3)],
+        );
+
+        $this->expectException(ResourceNotAccessible::class);
+        $this->service->assertAllowed(
+            self::id(3), self::id(1), self::id(8), AccessAction::Read,
+        );
+    }
+
     public function testDatabaseRefusesCrossFamilyStudentReference(): void
     {
         $this->expectException(ForeignKeyConstraintViolationException::class);
