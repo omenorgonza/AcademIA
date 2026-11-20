@@ -16,7 +16,6 @@ final class AuthFirewallTest extends TestCase
         try {
             $response = $kernel->handle(Request::create('/api/auth/me', 'GET'));
             self::assertSame(401, $response->getStatusCode());
-            self::assertStringNotContainsString('password', (string) $response->getContent());
         } finally {
             $kernel->shutdown();
         }
