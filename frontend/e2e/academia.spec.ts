@@ -126,3 +126,61 @@ test('family mutation rejects invalid payload and CSRF replay', async ({ page })
   });
   expect(massAssignment.status()).toBe(400);
 });
+
+test('guardian issues one-use invitation; eligible guardian accepts and receives membership', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Invitar a otro tutor existente' })).toBeVisible();
+  await page.getByLabel('Familia de destino').selectOption(FAMILY_A);
+  await page.getByLabel('Correo de otro tutor ya registrado').fill('e2e-second-guardian@example.invalid');
+  await page.getByRole('button', { name: 'Generar invitación' }).click();
+  const secret = await page.locator('code').filter({ hasText: /^[0-9a-f]{64}$/ }).textContent();
+  expect(secret).toMatch(/^[0-9a-f]{64}$/);
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+
+  await signIn(page, 'e2e-second-guardian@example.invalid', 'Second-Guardian-E2E-123');
+  await expect(page.getByText(FAMILY_A)).toHaveCount(0);
+  await page.getByLabel('Código recibido').fill(secret!);
+  await page.getByRole('button', { name: 'Aceptar invitación' }).click();
+  await expect(page.getByText(FAMILY_A)).toBeVisible();
+
+  const membership = await page.request.get('/api/auth/families');
+  expect((await membership.json()).families).toEqual([
+    { familyId: FAMILY_A, role: 'guardian' }, { familyId: FAMILY_B, role: 'guardian' },
+  ]);
+
+  const csrf = await page.request.get('/api/auth/guardian-invitation-token');
+  const { token } = await csrf.json();
+  const replay = await page.request.post('/api/guardian-invitations/accept', {
+    headers: { 'X-Academia-CSRF': token },
+    data: { invitationToken: secret },
+  });
+  expect(replay.status()).toBe(404);
+});
+
+test('student cannot issue or accept guardian invitations', async ({ page }) => {
+  await signIn(page, 'e2e-student@example.invalid', 'Student-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Invitar a otro tutor existente' })).toHaveCount(0);
+  const csrf = await page.request.get('/api/auth/guardian-invitation-token');
+  const { token } = await csrf.json();
+  const attempt = await page.request.post(`/api/families/${FAMILY_A}/guardian-invitations`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { email: 'e2e-second-guardian@example.invalid' },
+  });
+  expect(attempt.status()).toBe(404);
+});
+
+test('invitation mutation denies missing CSRF and foreign family issuer', async ({ page }) => {
+  await signIn(page, 'e2e-second-guardian@example.invalid', 'Second-Guardian-E2E-123');
+  const withoutCsrf = await page.request.post(`/api/families/${FAMILY_B}/guardian-invitations`, {
+    data: { email: 'e2e-guardian@example.invalid' },
+  });
+  expect(withoutCsrf.status()).toBe(403);
+
+  const csrf = await page.request.get('/api/auth/guardian-invitation-token');
+  const { token } = await csrf.json();
+  const foreign = await page.request.post(`/api/families/${FAMILY_A}/guardian-invitations`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { email: 'e2e-guardian@example.invalid' },
+  });
+  expect(foreign.status()).toBe(404);
+});
