@@ -38,3 +38,20 @@ api_create_family:
   path: /api/families
   controller: AcademIA\Http\CreateFamilyController
   methods: [POST]
+
+api_guardian_invitation_csrf:
+  path: /api/auth/guardian-invitation-token
+  controller: AcademIA\Http\GuardianInvitationCsrfController
+  methods: [GET]
+
+api_issue_guardian_invitation:
+  path: /api/families/{familyId}/guardian-invitations
+  controller: AcademIA\Http\IssueGuardianInvitationController
+  methods: [POST]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_accept_guardian_invitation:
+  path: /api/guardian-invitations/accept
+  controller: AcademIA\Http\AcceptGuardianInvitationController
+  methods: [POST]
