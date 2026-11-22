@@ -9,7 +9,7 @@ export type Activity = {
 };
 export type NewActivity = Omit<Activity, 'id' | 'status'>;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const date = /^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
+const date = /^(?:20[2-9][0-9]|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
 
 function isActivity(value: unknown): value is Activity {
   if (!value || typeof value !== 'object') return false;
