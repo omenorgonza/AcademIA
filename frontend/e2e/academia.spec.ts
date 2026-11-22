@@ -34,7 +34,7 @@ test('wrong credentials never grant a session', async ({ page }) => {
 test('guardian signs in, sees only verified family, persists reload and signs out', async ({ page }) => {
   await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
   await expect(page.getByText('Acceso de tutor verificado')).toBeVisible();
-  await expect(page.getByText(FAMILY_A)).toBeVisible();
+  await expect(page.getByText(FAMILY_A).first()).toBeVisible();
   await expect(page.getByText(FAMILY_B)).toHaveCount(0);
 
   const own = await page.request.get(`/api/families/${FAMILY_A}/resources/${RESOURCE_A}/access`);
@@ -141,7 +141,7 @@ test('guardian issues one-use invitation; eligible guardian accepts and receives
   await expect(page.getByText(FAMILY_A)).toHaveCount(0);
   await page.getByLabel('Código recibido').fill(secret!);
   await page.getByRole('button', { name: 'Aceptar invitación' }).click();
-  await expect(page.getByText(FAMILY_A)).toBeVisible();
+  await expect(page.getByText(FAMILY_A).first()).toBeVisible();
 
   const membership = await page.request.get('/api/auth/families');
   expect((await membership.json()).families).toEqual([
