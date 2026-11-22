@@ -41,10 +41,11 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
   async function add(event: React.FormEvent<HTMLFormElement>, kind: 'course' | 'subject' | 'topic' | 'enrollment') {
     event.preventDefault();
     if (busy || !familyId || !loaded) return;
-    const payload = kind === 'course' ? { name: courseName.trim() }
-      : kind === 'subject' ? { courseId, name: subjectName.trim() }
-        : kind === 'topic' ? { subjectId, name: topicName.trim() }
-          : { subjectId, studentId };
+    let payload: Record<string, string>;
+    if (kind === 'course') payload = { name: courseName.trim() };
+    else if (kind === 'subject') payload = { courseId, name: subjectName.trim() };
+    else if (kind === 'topic') payload = { subjectId, name: topicName.trim() };
+    else payload = { subjectId, studentId };
     setBusy(true);
     setError('');
     setNotice('');
