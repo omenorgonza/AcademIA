@@ -131,6 +131,8 @@ jobs:
           php bin/e2e-fixtures.php
       - name: Guardian invitation PostgreSQL adversarial smoke
         run: php backend/bin/guardian-invitation-smoke.php
+      - name: Demo student API method routing smoke
+        run: php backend/bin/demo-student-route-smoke.php
       - name: Browser -> React -> Symfony REST -> PostgreSQL E2E
         working-directory: frontend
         run: npm run test:e2e
