@@ -51,3 +51,8 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalGuardianInvitationRepository
 
   AcademIA\Access\GuardianInvitationService: ~
+
+  AcademIA\Access\DemoStudentRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalDemoStudentRepository
+
+  AcademIA\Access\DemoStudentService: ~
