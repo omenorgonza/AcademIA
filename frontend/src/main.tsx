@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { fetchSession, signIn, signOut, type Session } from './session';
 import { fetchMyFamilies, type FamilyContext } from './families';
+import { createGuardianFamily } from './create-family';
 import './styles.css';
 
 type PreviewRole = 'guardian' | 'student';
@@ -138,6 +139,10 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
   const [familiesLoading, setFamiliesLoading] = React.useState(true);
   const [familiesError, setFamiliesError] = React.useState('');
   const [refresh, setRefresh] = React.useState(0);
+  const [newFamilyAlias, setNewFamilyAlias] = React.useState('');
+  const [creatingFamily, setCreatingFamily] = React.useState(false);
+  const [creationError, setCreationError] = React.useState('');
+  const [creationSuccess, setCreationSuccess] = React.useState(false);
 
   React.useEffect(() => {
     const abort = new AbortController();
@@ -159,6 +164,25 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
 
     return () => abort.abort();
   }, [refresh]);
+
+  async function submitFamily(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (creatingFamily) return;
+
+    setCreatingFamily(true);
+    setCreationError('');
+    setCreationSuccess(false);
+    try {
+      await createGuardianFamily(newFamilyAlias);
+      setNewFamilyAlias('');
+      setCreationSuccess(true);
+      setRefresh(value => value + 1);
+    } catch (cause) {
+      setCreationError(cause instanceof Error ? cause.message : 'No se ha podido crear la familia.');
+    } finally {
+      setCreatingFamily(false);
+    }
+  }
 
   async function logout() {
     if (busy) return;
@@ -204,6 +228,23 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
                 </span>
               </article>)}
             </div>
+          </section>}
+        {!familiesLoading && !familiesError && families.some(family => family.role === 'guardian') &&
+          <section aria-labelledby="create-family-heading">
+            <h2 id="create-family-heading">Crear otra familia</h2>
+            <p>Disponible solo para tutores ya verificados. Usa un alias ficticio: no introduzcas nombres ni datos personales de menores.</p>
+            <form onSubmit={submitFamily}>
+              <label htmlFor="new-family-alias">Alias de la familia</label>
+              <input id="new-family-alias" type="text" maxLength={80} required
+                pattern="[A-Za-z0-9 _-]+" autoComplete="off"
+                value={newFamilyAlias} disabled={creatingFamily}
+                onChange={event => setNewFamilyAlias(event.target.value)}/>
+              <button className="button primary" type="submit" disabled={creatingFamily}>
+                {creatingFamily ? 'Creando…' : 'Crear familia'}
+              </button>
+            </form>
+            {creationError && <p className="error-message" role="alert">{creationError}</p>}
+            {creationSuccess && <p role="status">Familia creada. Actualizando permisos…</p>}
           </section>}
         <div className="notice">Los roles provienen de la membresía almacenada en el servidor. No se muestran datos personales de menores.</div>
         {error && <p role="alert" className="error-message">{error}</p>}
