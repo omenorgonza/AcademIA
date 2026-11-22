@@ -80,3 +80,61 @@ jobs:
           vite_pid=$!
           trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused --fail --silent --show-error http://127.0.0.1:5173/ | grep -q 'id="root"'
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: academia_e2e
+          POSTGRES_USER: academia
+          POSTGRES_PASSWORD: e2e-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U academia -d academia_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: true
+      APP_ENV: test
+      APP_DEBUG: '0'
+      APP_SECRET: e2e-secret-not-for-production
+      DATABASE_URL: postgresql://academia:e2e-ci-only@127.0.0.1:5432/academia_e2e?serverVersion=17
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pgsql
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --working-dir=backend
+          npm install --prefix frontend
+      - name: Install headless Chromium
+        run: cd frontend && npx playwright install --with-deps chromium
+      - name: Prepare disposable E2E database
+        run: |
+          cd backend
+          php bin/migrate.php
+          php bin/e2e-fixtures.php
+      - name: Browser -> React -> Symfony REST -> PostgreSQL E2E
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Upload diagnostics if E2E fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7
