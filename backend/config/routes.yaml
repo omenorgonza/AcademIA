@@ -55,3 +55,23 @@ api_accept_guardian_invitation:
   path: /api/guardian-invitations/accept
   controller: AcademIA\Http\AcceptGuardianInvitationController
   methods: [POST]
+
+api_demo_student_csrf:
+  path: /api/auth/demo-student-csrf
+  controller: AcademIA\Http\DemoStudentCsrfController
+  methods: [GET]
+
+api_list_demo_students:
+  path: /api/families/{familyId}/demo-students
+  controller: AcademIA\Http\DemoStudentsController
+  methods: [GET, POST]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_delete_demo_student:
+  path: /api/families/{familyId}/demo-students/{studentId}
+  controller: AcademIA\Http\DemoStudentsController
+  methods: [DELETE]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
