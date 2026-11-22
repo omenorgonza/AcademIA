@@ -67,11 +67,11 @@ try {
         'student cannot complete');
     $assert($activities->changeStatus($actor, $family, $id, 'completed') === true,
         'guardian can mark completed');
-    $assert($db->fetchOne('SELECT completed_at FROM study_activity WHERE id=:id', ['id' => $id]) !== false,
+    $assert($db->fetchOne('SELECT completed_at FROM study_activity WHERE id=:id', ['id' => $id]) !== null,
         'completed timestamp persisted');
     $assert($activities->changeStatus($actor, $family, $id, 'pending') === true,
         'status can be reverted');
-    $assert($db->fetchOne('SELECT completed_at FROM study_activity WHERE id=:id', ['id' => $id]) === false,
+    $assert($db->fetchOne('SELECT completed_at FROM study_activity WHERE id=:id', ['id' => $id]) === null,
         'completed timestamp removed on revert');
     $assert(count($activities->listForGuardian($actor, $family) ?? []) === 1,
         'activity is listed to guardian');
