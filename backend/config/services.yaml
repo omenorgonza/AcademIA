@@ -61,3 +61,8 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalCurriculumRepository
 
   AcademIA\Curriculum\CurriculumService: ~
+
+  AcademIA\Activities\ActivityRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalActivityRepository
+
+  AcademIA\Activities\ActivityService: ~
