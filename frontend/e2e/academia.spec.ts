@@ -60,3 +60,69 @@ test('student role comes from database, not from client-provided query', async (
   expect(await own.json()).toEqual({ families: [{ familyId: FAMILY_A, role: 'student' }] });
   expect((await page.request.get(`/api/families/${FAMILY_B}/resources/${RESOURCE_B}/access`)).status()).toBe(404);
 });
+
+test('guardian creates family in React with CSRF and new verified membership', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Crear otra familia' })).toBeVisible();
+
+  const noCsrf = await page.request.post('/api/families', {
+    data: { displayName: 'Should not exist' },
+  });
+  expect(noCsrf.status()).toBe(403);
+
+  await page.getByLabel('Alias de la familia').fill('Hogar E2E Nuevo');
+  await page.getByRole('button', { name: 'Crear familia' }).click();
+  await expect(page.getByText('Hogar E2E Nuevo')).toHaveCount(0);
+  await expect(page.getByText('Acceso de tutor verificado')).toHaveCount(2);
+
+  const contexts = await page.request.get('/api/auth/families');
+  expect(contexts.status()).toBe(200);
+  const result = await contexts.json();
+  expect(result.families).toHaveLength(2);
+  expect(result.families.every((context: { role: string }) => context.role === 'guardian')).toBe(true);
+  expect(result.families.some((context: { familyId: string }) => context.familyId === FAMILY_A)).toBe(true);
+  expect(result.families.some((context: { familyId: string }) => context.familyId !== FAMILY_A)).toBe(true);
+});
+
+test('student cannot create family even with valid session CSRF', async ({ page }) => {
+  await signIn(page, 'e2e-student@example.invalid', 'Student-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Crear otra familia' })).toHaveCount(0);
+
+  const tokenResponse = await page.request.get('/api/auth/family-creation-token');
+  expect(tokenResponse.status()).toBe(200);
+  const { token } = await tokenResponse.json();
+  const response = await page.request.post('/api/families', {
+    headers: { 'X-Academia-CSRF': token },
+    data: { displayName: 'Forbidden family' },
+  });
+  expect(response.status()).toBe(403);
+});
+
+test('family mutation rejects invalid payload and CSRF replay', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  const tokenResponse = await page.request.get('/api/auth/family-creation-token');
+  const { token } = await tokenResponse.json();
+  const invalid = await page.request.post('/api/families', {
+    headers: { 'X-Academia-CSRF': token },
+    data: { displayName: '<script>alert(1)</script>' },
+  });
+  expect(invalid.status()).toBe(400);
+
+  const valid = await page.request.post('/api/families', {
+    headers: { 'X-Academia-CSRF': token },
+    data: { displayName: 'Familia De Prueba' },
+  });
+  expect(valid.status()).toBe(201);
+
+  const replay = await page.request.post('/api/families', {
+    headers: { 'X-Academia-CSRF': token },
+    data: { displayName: 'Duplicate Family' },
+  });
+  expect(replay.status()).toBe(403);
+
+  const massAssignment = await page.request.post('/api/families', {
+    headers: { 'X-Academia-CSRF': token },
+    data: { displayName: 'Mass assign', role: 'guardian', userId: 'another-user' },
+  });
+  expect(massAssignment.status()).toBe(400);
+});

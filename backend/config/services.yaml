@@ -41,3 +41,8 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalFamilyContextRepository
 
   AcademIA\Access\ListMyFamilyContexts: ~
+
+  AcademIA\Access\FamilyCreationRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalFamilyCreationRepository
+
+  AcademIA\Access\CreateGuardianFamily: ~
