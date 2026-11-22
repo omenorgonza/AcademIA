@@ -56,3 +56,8 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalDemoStudentRepository
 
   AcademIA\Access\DemoStudentService: ~
+
+  AcademIA\Curriculum\CurriculumRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalCurriculumRepository
+
+  AcademIA\Curriculum\CurriculumService: ~
