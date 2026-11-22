@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { fetchSession, signIn, signOut, type Session } from './session';
 import { fetchMyFamilies, type FamilyContext } from './families';
 import { createGuardianFamily } from './create-family';
+import { acceptGuardianInvitation, issueGuardianInvitation } from './guardian-invitations';
 import './styles.css';
 
 type PreviewRole = 'guardian' | 'student';
@@ -143,6 +144,13 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
   const [creatingFamily, setCreatingFamily] = React.useState(false);
   const [creationError, setCreationError] = React.useState('');
   const [creationSuccess, setCreationSuccess] = React.useState(false);
+  const [inviteFamily, setInviteFamily] = React.useState('');
+  const [inviteEmail, setInviteEmail] = React.useState('');
+  const [inviteSecret, setInviteSecret] = React.useState('');
+  const [receivedSecret, setReceivedSecret] = React.useState('');
+  const [inviteError, setInviteError] = React.useState('');
+  const [inviteBusy, setInviteBusy] = React.useState(false);
+  const [inviteStatus, setInviteStatus] = React.useState('');
 
   React.useEffect(() => {
     const abort = new AbortController();
@@ -181,6 +189,43 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
       setCreationError(cause instanceof Error ? cause.message : 'No se ha podido crear la familia.');
     } finally {
       setCreatingFamily(false);
+    }
+  }
+
+  async function sendInvitation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inviteBusy) return;
+    setInviteBusy(true);
+    setInviteError('');
+    setInviteStatus('');
+    setInviteSecret('');
+    try {
+      const token = await issueGuardianInvitation(inviteFamily, inviteEmail);
+      setInviteSecret(token);
+      setInviteEmail('');
+      setInviteStatus('Invitación generada. Entrégala al destinatario por un canal seguro. No se enviará automáticamente.');
+    } catch (cause) {
+      setInviteError(cause instanceof Error ? cause.message : 'No se ha podido emitir la invitación.');
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function redeemInvitation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inviteBusy) return;
+    setInviteBusy(true);
+    setInviteError('');
+    setInviteStatus('');
+    try {
+      await acceptGuardianInvitation(receivedSecret);
+      setReceivedSecret('');
+      setInviteStatus('Invitación aceptada. Actualizando tus familias…');
+      setRefresh(value => value + 1);
+    } catch (cause) {
+      setInviteError(cause instanceof Error ? cause.message : 'No se ha podido aceptar la invitación.');
+    } finally {
+      setInviteBusy(false);
     }
   }
 
@@ -245,6 +290,42 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
             </form>
             {creationError && <p className="error-message" role="alert">{creationError}</p>}
             {creationSuccess && <p role="status">Familia creada. Actualizando permisos…</p>}
+          </section>}
+        {!familiesLoading && !familiesError && families.some(family => family.role === 'guardian') &&
+          <section aria-labelledby="invitations-heading">
+            <h2 id="invitations-heading">Invitar a otro tutor existente</h2>
+            <p>Solo para cuentas de tutores ya existentes. No verifica parentesco ni permite registrar menores. La invitación dura 48 horas.</p>
+            <form onSubmit={sendInvitation}>
+              <label htmlFor="invite-family">Familia de destino</label>
+              <select id="invite-family" value={inviteFamily} required disabled={inviteBusy}
+                onChange={event => setInviteFamily(event.target.value)}>
+                <option value="">Selecciona una familia</option>
+                {families.filter(f => f.role === 'guardian').map(f =>
+                  <option key={f.familyId} value={f.familyId}>{f.familyId}</option>)}
+              </select>
+              <label htmlFor="invite-email">Correo de otro tutor ya registrado</label>
+              <input id="invite-email" type="email" value={inviteEmail} required disabled={inviteBusy}
+                autoComplete="off" maxLength={254} onChange={event => setInviteEmail(event.target.value)}/>
+              <button className="button primary" type="submit" disabled={inviteBusy}>Generar invitación</button>
+            </form>
+            {inviteSecret && <div className="notice">
+              <strong>Código de invitación (solo se muestra ahora)</strong>
+              <code style={{ display: 'block', overflowWrap: 'anywhere' }}>{inviteSecret}</code>
+              <button className="button secondary" type="button" onClick={() => {
+                void navigator.clipboard?.writeText(inviteSecret);
+              }}>Copiar código</button>
+            </div>}
+            <h2>Aceptar una invitación</h2>
+            <p>Solo si ya dispones de una cuenta de tutor. Introduce el código recibido por un canal seguro.</p>
+            <form onSubmit={redeemInvitation}>
+              <label htmlFor="received-invitation">Código recibido</label>
+              <input id="received-invitation" type="text" value={receivedSecret} disabled={inviteBusy}
+                pattern="[0-9a-f]{64}" maxLength={64} autoComplete="off" required
+                onChange={event => setReceivedSecret(event.target.value)}/>
+              <button className="button primary" type="submit" disabled={inviteBusy}>Aceptar invitación</button>
+            </form>
+            {inviteError && <p role="alert" className="error-message">{inviteError}</p>}
+            {inviteStatus && <p role="status">{inviteStatus}</p>}
           </section>}
         <div className="notice">Los roles provienen de la membresía almacenada en el servidor. No se muestran datos personales de menores.</div>
         {error && <p role="alert" className="error-message">{error}</p>}

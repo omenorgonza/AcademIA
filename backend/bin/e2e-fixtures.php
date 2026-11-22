@@ -28,6 +28,7 @@ $ids = static fn (int $id): string => sprintf('00000000-0000-4000-8000-%012d', $
 foreach ([
     [711, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123'],
     [712, 'e2e-student@example.invalid', 'Student-E2E-password-123'],
+    [719, 'e2e-second-guardian@example.invalid', 'Second-Guardian-E2E-123'],
 ] as [$id, $email, $password]) {
     $db->insert('app_user', [
         'id' => $ids($id),
@@ -61,6 +62,11 @@ $db->insert('family_membership', [
     'user_id' => $ids(712),
     'role' => 'student',
     'student_id' => $ids(715),
+]);
+$db->insert('family_membership', [
+    'family_id' => $ids(714),
+    'user_id' => $ids(719),
+    'role' => 'guardian',
 ]);
 foreach ([
     [716, 713, 715],

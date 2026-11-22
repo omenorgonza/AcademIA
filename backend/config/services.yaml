@@ -46,3 +46,8 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalFamilyCreationRepository
 
   AcademIA\Access\CreateGuardianFamily: ~
+
+  AcademIA\Access\GuardianInvitationRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalGuardianInvitationRepository
+
+  AcademIA\Access\GuardianInvitationService: ~
