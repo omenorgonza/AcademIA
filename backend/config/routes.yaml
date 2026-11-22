@@ -28,3 +28,13 @@ api_my_family_contexts:
   path: /api/auth/families
   controller: AcademIA\Http\MyFamilyContextsController
   methods: [GET]
+
+api_family_creation_token:
+  path: /api/auth/family-creation-token
+  controller: AcademIA\Http\FamilyCreationTokenController
+  methods: [GET]
+
+api_create_family:
+  path: /api/families
+  controller: AcademIA\Http\CreateFamilyController
+  methods: [POST]
