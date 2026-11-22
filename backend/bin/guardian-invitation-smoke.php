@@ -50,7 +50,8 @@ try {
         'Wrong recipient cannot accept token');
 
     $db->executeStatement(
-        "UPDATE guardian_invitation SET expires_at = NOW() - INTERVAL '1 minute'
+        "UPDATE guardian_invitation SET created_at = NOW() - INTERVAL '2 minutes',
+         expires_at = NOW() - INTERVAL '1 minute'
          WHERE token_hash = :hash",
         ['hash' => hash('sha256', $first['token'])],
     );
