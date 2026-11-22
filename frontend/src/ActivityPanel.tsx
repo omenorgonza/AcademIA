@@ -1,0 +1,150 @@
+import React from 'react';
+import type { FamilyContext } from './families';
+import { getCurriculum, type Curriculum } from './curriculum';
+import { listDemoStudents, type DemoStudent } from './demo-students';
+import { addActivity, listActivities, setActivityStatus, type Activity } from './activities';
+
+const empty: Curriculum = { courses: [], subjects: [], topics: [], enrollments: [] };
+
+export function ActivityPanel({ families }: { families: FamilyContext[] }) {
+  const guardians = families.filter(family => family.role === 'guardian');
+  const [familyId, setFamilyId] = React.useState('');
+  const [catalog, setCatalog] = React.useState<Curriculum>(empty);
+  const [students, setStudents] = React.useState<DemoStudent[]>([]);
+  const [activities, setActivities] = React.useState<Activity[]>([]);
+  const [subjectId, setSubjectId] = React.useState('');
+  const [studentId, setStudentId] = React.useState('');
+  const [kind, setKind] = React.useState<'assignment' | 'exam'>('assignment');
+  const [title, setTitle] = React.useState('');
+  const [dueDate, setDueDate] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [loaded, setLoaded] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const [notice, setNotice] = React.useState('');
+
+  async function load(family: string) {
+    setLoaded(false);
+    setError('');
+    setNotice('');
+    setCatalog(empty);
+    setActivities([]);
+    setStudents([]);
+    if (!family) return;
+    try {
+      const [curriculum, demos, saved] = await Promise.all([
+        getCurriculum(family), listDemoStudents(family), listActivities(family),
+      ]);
+      setCatalog(curriculum);
+      setStudents(demos);
+      setActivities(saved);
+      setLoaded(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudieron cargar las actividades.');
+    }
+  }
+
+  async function create(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !loaded || !familyId) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await addActivity(familyId, { subjectId, studentId, kind, title: title.trim(), dueDate });
+      setActivities(await listActivities(familyId));
+      setTitle('');
+      setNotice('Actividad guardada correctamente.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo crear la actividad.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function change(activity: Activity) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await setActivityStatus(familyId, activity.id, activity.status === 'pending' ? 'completed' : 'pending');
+      setActivities(await listActivities(familyId));
+      setNotice('Estado de actividad actualizado.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo actualizar el estado.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const eligible = catalog.enrollments.filter(item => item.subjectId === subjectId);
+  if (guardians.length === 0) return null;
+
+  return <section aria-labelledby="activities-heading">
+    <h2 id="activities-heading">Deberes y exámenes (demostración)</h2>
+    <p>Planifica actividades para perfiles ficticios inscritos. No utilices nombres o datos reales de menores.</p>
+    <label htmlFor="activity-family">Familia de actividades</label>
+    <select id="activity-family" value={familyId} disabled={busy} onChange={event => {
+      const selected = event.target.value;
+      setFamilyId(selected);
+      setSubjectId('');
+      setStudentId('');
+      void load(selected);
+    }}>
+      <option value="">Selecciona una familia</option>
+      {guardians.map(f => <option key={f.familyId} value={f.familyId}>{f.familyId}</option>)}
+    </select>
+    {error && <p role="alert" className="error-message">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {familyId && loaded && <>
+      <form onSubmit={event => { void create(event); }}>
+        <label htmlFor="activity-subject">Asignatura</label>
+        <select id="activity-subject" value={subjectId} required disabled={busy}
+          onChange={event => { setSubjectId(event.target.value); setStudentId(''); }}>
+          <option value="">Selecciona una asignatura</option>
+          {catalog.subjects.map(subject =>
+            <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+        </select>
+        <label htmlFor="activity-student">Perfil ficticio inscrito</label>
+        <select id="activity-student" value={studentId} required disabled={busy}
+          onChange={event => setStudentId(event.target.value)}>
+          <option value="">Selecciona un perfil</option>
+          {students.filter(student => eligible.some(item => item.studentId === student.studentId)).map(student =>
+            <option key={student.studentId} value={student.studentId}>{student.alias}</option>)}
+        </select>
+        <label htmlFor="activity-kind">Tipo de actividad</label>
+        <select id="activity-kind" value={kind} disabled={busy}
+          onChange={event => setKind(event.target.value as 'assignment' | 'exam')}>
+          <option value="assignment">Deberes</option>
+          <option value="exam">Examen</option>
+        </select>
+        <label htmlFor="activity-title">Título de actividad</label>
+        <input id="activity-title" maxLength={100} value={title} required disabled={busy}
+          onChange={event => setTitle(event.target.value)}/>
+        <label htmlFor="activity-date">Fecha de entrega o examen</label>
+        <input id="activity-date" type="date" min="2020-01-01" max="2100-12-31"
+          value={dueDate} required disabled={busy} onChange={event => setDueDate(event.target.value)}/>
+        <button className="button primary" type="submit" disabled={busy || !subjectId || !studentId}>
+          Añadir actividad
+        </button>
+      </form>
+      <section aria-label="Actividades guardadas">
+        <h3>Actividades guardadas</h3>
+        {activities.length === 0 && <p>No hay actividades todavía.</p>}
+        {activities.map(activity => <article className="activity" key={activity.id}>
+          <div className="activity-details">
+            <b>{activity.title}</b>
+            <span>{activity.kind === 'exam' ? 'Examen' : 'Deberes'} · {activity.dueDate}</span>
+            <span>{catalog.subjects.find(item => item.id === activity.subjectId)?.name ?? 'Asignatura'}
+              {' · '}{students.find(item => item.studentId === activity.studentId)?.alias ?? 'Demo'}</span>
+            <span>{activity.status === 'completed' ? 'Realizada' : 'Pendiente'}</span>
+          </div>
+          <button className="button secondary" type="button" disabled={busy}
+            onClick={() => { void change(activity); }}>
+            {activity.status === 'completed' ? 'Marcar pendiente' : 'Marcar realizada'}
+          </button>
+        </article>)}
+      </section>
+    </>}
+  </section>;
+}
