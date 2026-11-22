@@ -186,3 +186,75 @@ test('invitation mutation denies missing CSRF and foreign family issuer', async 
   });
   expect(foreign.status()).toBe(404);
 });
+
+test('guardian creates and deletes synthetic student with explicit acknowledgement', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Perfiles de alumnos ficticios (desarrollo)' })).toBeVisible();
+  await page.getByLabel('Familia para pruebas').selectOption(FAMILY_A);
+  await page.getByLabel('Número ficticio (1–999)').fill('17');
+  await expect(page.getByRole('button', { name: 'Crear perfil ficticio' })).toBeDisabled();
+  await page.getByLabel(/Confirmo que no se usarán nombres/).check();
+  await page.getByRole('button', { name: 'Crear perfil ficticio' }).click();
+
+  const item = page.getByRole('article').filter({ hasText: 'Demo 17' });
+  await expect(item).toBeVisible();
+  const list = await page.request.get(`/api/families/${FAMILY_A}/demo-students`);
+  expect(list.status()).toBe(200);
+  const record = (await list.json()).students.find((student: { alias: string }) => student.alias === 'Demo 17');
+  expect(record.studentId).toMatch(/^[0-9a-f-]{36}$/);
+
+  const tokenResponse = await page.request.get('/api/auth/demo-student-csrf');
+  const { token } = await tokenResponse.json();
+  const crossFamily = await page.request.delete(`/api/families/${FAMILY_B}/demo-students/${record.studentId}`, {
+    headers: { 'X-Academia-CSRF': token },
+  });
+  expect(crossFamily.status()).toBe(404);
+
+  await item.getByRole('button', { name: 'Eliminar' }).click();
+  await expect(item).toHaveCount(0);
+  const after = await page.request.get(`/api/families/${FAMILY_A}/demo-students`);
+  expect((await after.json()).students).toEqual([]);
+});
+
+test('student cannot create synthetic profiles with a valid CSRF token', async ({ page }) => {
+  await signIn(page, 'e2e-student@example.invalid', 'Student-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Perfiles de alumnos ficticios (desarrollo)' })).toHaveCount(0);
+  const tokenResponse = await page.request.get('/api/auth/demo-student-csrf');
+  const { token } = await tokenResponse.json();
+  const attempted = await page.request.post(`/api/families/${FAMILY_A}/demo-students`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { alias: 'Demo 3', acknowledged: true },
+  });
+  expect(attempted.status()).toBe(404);
+  expect((await page.request.get(`/api/families/${FAMILY_A}/demo-students`)).status()).toBe(404);
+});
+
+test('synthetic student mutation forbids missing CSRF, personal names and unacknowledged consent', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  const noCsrf = await page.request.post(`/api/families/${FAMILY_A}/demo-students`, {
+    data: { alias: 'Demo 1', acknowledged: true },
+  });
+  expect(noCsrf.status()).toBe(403);
+
+  const csrfResponse = await page.request.get('/api/auth/demo-student-csrf');
+  const { token } = await csrfResponse.json();
+
+  const personal = await page.request.post(`/api/families/${FAMILY_A}/demo-students`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { alias: 'Nombre real', acknowledged: true },
+  });
+  expect(personal.status()).toBe(400);
+
+  const notAcknowledged = await page.request.post(`/api/families/${FAMILY_A}/demo-students`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { alias: 'Demo 1', acknowledged: false },
+  });
+  expect(notAcknowledged.status()).toBe(400);
+
+  const massAssignment = await page.request.post(`/api/families/${FAMILY_A}/demo-students`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { alias: 'Demo 1', acknowledged: true, userId: 'other-user', role: 'student' },
+  });
+  expect(massAssignment.status()).toBe(400);
+});
