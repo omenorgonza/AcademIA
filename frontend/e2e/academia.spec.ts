@@ -258,3 +258,76 @@ test('synthetic student mutation forbids missing CSRF, personal names and unackn
   });
   expect(massAssignment.status()).toBe(400);
 });
+
+test('guardian builds course subject topic and links a synthetic student through React', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Catálogo educativo familiar (demostración)' })).toBeVisible();
+
+  // A synthetic student must exist before enrollment.
+  await page.getByLabel('Familia para pruebas').selectOption(FAMILY_A);
+  await page.getByLabel('Número ficticio (1–999)').fill('181');
+  await page.getByLabel(/Confirmo que no se usarán nombres/).check();
+  await page.getByRole('button', { name: 'Crear perfil ficticio' }).click();
+  await expect(page.getByRole('article').filter({ hasText: 'Demo 181' })).toBeVisible();
+
+  await page.getByLabel('Familia del catálogo').selectOption(FAMILY_A);
+  await page.getByLabel('Nombre del curso').fill('2 ESO');
+  await page.getByRole('button', { name: 'Añadir curso' }).click();
+  await expect(page.getByRole('heading', { name: 'Cursos y temarios guardados' })).toBeVisible();
+  await page.getByLabel('Curso para la asignatura').selectOption({ label: '2 ESO' });
+  await page.getByLabel('Nombre de la asignatura').fill('Matemáticas');
+  await page.getByRole('button', { name: 'Añadir asignatura' }).click();
+  await page.getByLabel('Asignatura para el tema').selectOption({ label: 'Matemáticas' });
+  await page.getByLabel('Nombre del tema').fill('Fracciones');
+  await page.getByRole('button', { name: 'Añadir tema' }).click();
+  await page.getByLabel('Perfil ficticio para asignatura').selectOption({ label: 'Demo 181' });
+  await page.getByRole('button', { name: 'Vincular asignatura a Demo' }).click();
+
+  const view = page.getByRole('region', { name: 'Cursos y temarios guardados' });
+  await expect(view.getByText('2 ESO')).toBeVisible();
+  await expect(view.getByText('Matemáticas')).toBeVisible();
+  await expect(view.getByText('Fracciones')).toBeVisible();
+  await expect(view.getByText('Vinculado a Demo 181')).toBeVisible();
+
+  const response = await page.request.get(`/api/families/${FAMILY_A}/curriculum`);
+  expect(response.status()).toBe(200);
+  const catalog = await response.json();
+  expect(catalog.courses.some((course: { name: string }) => course.name === '2 ESO')).toBe(true);
+  expect(catalog.subjects.some((subject: { name: string }) => subject.name === 'Matemáticas')).toBe(true);
+  expect(catalog.topics.some((topic: { name: string }) => topic.name === 'Fracciones')).toBe(true);
+  expect(catalog.enrollments.length).toBeGreaterThan(0);
+
+  await page.reload();
+  await page.getByLabel('Familia del catálogo').selectOption(FAMILY_A);
+  await expect(page.getByRole('region', { name: 'Cursos y temarios guardados' }).getByText('Fracciones')).toBeVisible();
+});
+
+test('curriculum endpoint denies students, missing CSRF and foreign family access', async ({ page }) => {
+  await signIn(page, 'e2e-student@example.invalid', 'Student-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Catálogo educativo familiar (demostración)' })).toHaveCount(0);
+  expect((await page.request.get(`/api/families/${FAMILY_A}/curriculum`)).status()).toBe(404);
+  const studentToken = await page.request.get('/api/auth/curriculum-csrf');
+  const { token } = await studentToken.json();
+  const studentPost = await page.request.post(`/api/families/${FAMILY_A}/curriculum/course`, {
+    headers: { 'X-Academia-CSRF': token }, data: { name: 'Una asignatura inventada' },
+  });
+  expect(studentPost.status()).toBe(404);
+
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  expect((await page.request.get(`/api/families/${FAMILY_B}/curriculum`)).status()).toBe(404);
+  expect((await page.request.post(`/api/families/${FAMILY_A}/curriculum/course`, {
+    data: { name: 'Sin CSRF' },
+  })).status()).toBe(403);
+
+  const csrf = await page.request.get('/api/auth/curriculum-csrf');
+  const { token: valid } = await csrf.json();
+  expect((await page.request.post(`/api/families/${FAMILY_A}/curriculum/course`, {
+    headers: { 'X-Academia-CSRF': valid },
+    data: { name: '<script>alert(1)</script>' },
+  })).status()).toBe(400);
+  expect((await page.request.post(`/api/families/${FAMILY_A}/curriculum/course`, {
+    headers: { 'X-Academia-CSRF': valid },
+    data: { name: 'Curso', role: 'guardian' },
+  })).status()).toBe(400);
+});

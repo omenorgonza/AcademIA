@@ -75,3 +75,23 @@ api_delete_demo_student:
   requirements:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_curriculum_csrf:
+  path: /api/auth/curriculum-csrf
+  controller: AcademIA\Http\CurriculumCsrfController
+  methods: [GET]
+
+api_curriculum_list:
+  path: /api/families/{familyId}/curriculum
+  controller: AcademIA\Http\CurriculumController
+  methods: [GET]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_curriculum_create:
+  path: /api/families/{familyId}/curriculum/{kind}
+  controller: AcademIA\Http\CurriculumController
+  methods: [POST]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    kind: 'course|subject|topic|enrollment'
