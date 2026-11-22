@@ -54,9 +54,10 @@ try {
         'Removed profile cannot be deleted a second time.');
     $assert($repo->listForGuardian($guardianA, $familyA) === [], 'Deletion must clear registration.');
 
-    $db->update('family_membership', ['is_active' => false], [
-        'family_id' => $familyA, 'user_id' => $guardianA,
-    ]);
+    $db->executeStatement(
+        'UPDATE family_membership SET is_active = FALSE WHERE family_id = :family AND user_id = :actor',
+        ['family' => $familyA, 'actor' => $guardianA],
+    );
     $assert($repo->createForGuardian($guardianA, $familyA, 'Demo 10') === null,
         'Revoked guardian must not create.');
     $assert($repo->listForGuardian($guardianA, $familyA) === null,
