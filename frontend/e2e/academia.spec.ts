@@ -331,3 +331,97 @@ test('curriculum endpoint denies students, missing CSRF and foreign family acces
     data: { name: 'Curso', role: 'guardian' },
   })).status()).toBe(400);
 });
+
+test('guardian creates and completes assignment and exam end-to-end with persisted status', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  const demoCsrf = await page.request.get('/api/auth/demo-student-csrf');
+  const demoToken = (await demoCsrf.json()).token;
+  const demo = await page.request.post(`/api/families/${FAMILY_A}/demo-students`, {
+    headers: { 'X-Academia-CSRF': demoToken },
+    data: { alias: 'Demo 191', acknowledged: true },
+  });
+  expect(demo.status()).toBe(201);
+  const studentId = (await demo.json()).studentId as string;
+
+  async function addCatalog(kind: 'course' | 'subject' | 'enrollment', data: Record<string, string>) {
+    const csrf = await page.request.get('/api/auth/curriculum-csrf');
+    const token = (await csrf.json()).token;
+    const response = await page.request.post(`/api/families/${FAMILY_A}/curriculum/${kind}`, {
+      headers: { 'X-Academia-CSRF': token }, data,
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()).id as string;
+  }
+
+  const courseId = await addCatalog('course', { name: 'ESO E2E 19' });
+  const subjectId = await addCatalog('subject', { courseId, name: 'Química E2E' });
+  await addCatalog('enrollment', { subjectId, studentId });
+
+  await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
+  await expect(page.getByRole('heading', { name: 'Deberes y exámenes (demostración)' })).toBeVisible();
+  await page.getByLabel('Asignatura', { exact: true }).selectOption({ label: 'Química E2E' });
+  await page.getByLabel('Perfil ficticio inscrito').selectOption({ label: 'Demo 191' });
+  await page.getByLabel('Título de actividad').fill('Resolver problemas de química');
+  await page.getByLabel('Fecha de entrega o examen').fill('2027-03-17');
+  await page.getByRole('button', { name: 'Añadir actividad' }).click();
+
+  const saved = page.getByRole('region', { name: 'Actividades guardadas' });
+  const assignment = saved.getByRole('article').filter({ hasText: 'Resolver problemas de química' });
+  await expect(assignment.getByText('Pendiente')).toBeVisible();
+  await assignment.getByRole('button', { name: 'Marcar realizada' }).click();
+  await expect(assignment.getByText('Realizada')).toBeVisible();
+  await assignment.getByRole('button', { name: 'Marcar pendiente' }).click();
+  await expect(assignment.getByText('Pendiente')).toBeVisible();
+
+  await page.getByLabel('Tipo de actividad').selectOption('exam');
+  await page.getByLabel('Título de actividad').fill('Examen de química');
+  await page.getByRole('button', { name: 'Añadir actividad' }).click();
+  await expect(saved.getByText('Examen de química')).toBeVisible();
+
+  const api = await page.request.get(`/api/families/${FAMILY_A}/activities`);
+  expect(api.status()).toBe(200);
+  const records = (await api.json()).activities as Array<{ title: string; status: string; kind: string }>;
+  expect(records.find(row => row.title === 'Resolver problemas de química')?.status).toBe('pending');
+  expect(records.find(row => row.title === 'Examen de química')?.kind).toBe('exam');
+
+  await page.reload();
+  await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
+  await expect(page.getByRole('region', { name: 'Actividades guardadas' }).getByText('Examen de química')).toBeVisible();
+});
+
+test('student and foreign-family guardians cannot access activity data; mutations require CSRF', async ({ page }) => {
+  await signIn(page, 'e2e-student@example.invalid', 'Student-E2E-password-123');
+  await expect(page.getByRole('heading', { name: 'Deberes y exámenes (demostración)' })).toHaveCount(0);
+  expect((await page.request.get(`/api/families/${FAMILY_A}/activities`)).status()).toBe(404);
+  const csrf = await page.request.get('/api/auth/activity-csrf');
+  const token = (await csrf.json()).token;
+  expect((await page.request.post(`/api/families/${FAMILY_A}/activities`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { subjectId: RESOURCE_A, studentId: RESOURCE_A, kind: 'exam',
+      title: 'Unauthorized exam', dueDate: '2027-03-17' },
+  })).status()).toBe(404);
+
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  expect((await page.request.get(`/api/families/${FAMILY_B}/activities`)).status()).toBe(404);
+  const withoutCsrf = await page.request.post(`/api/families/${FAMILY_A}/activities`, {
+    data: { subjectId: RESOURCE_A, studentId: RESOURCE_A, kind: 'assignment',
+      title: 'No token', dueDate: '2027-03-17' },
+  });
+  expect(withoutCsrf.status()).toBe(403);
+
+  const newToken = (await (await page.request.get('/api/auth/activity-csrf')).json()).token;
+  const invalid = await page.request.post(`/api/families/${FAMILY_A}/activities`, {
+    headers: { 'X-Academia-CSRF': newToken },
+    data: { subjectId: RESOURCE_A, studentId: RESOURCE_A, kind: 'exam',
+      title: 'Invalid date', dueDate: '2027-02-30' },
+  });
+  expect(invalid.status()).toBe(400);
+  const massAssignment = await page.request.post(`/api/families/${FAMILY_A}/activities`, {
+    headers: { 'X-Academia-CSRF': newToken },
+    data: { subjectId: RESOURCE_A, studentId: RESOURCE_A, kind: 'exam',
+      title: 'Untrusted actor', dueDate: '2027-03-17', role: 'guardian' },
+  });
+  expect(massAssignment.status()).toBe(400);
+});

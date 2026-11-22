@@ -95,3 +95,23 @@ api_curriculum_create:
   requirements:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     kind: 'course|subject|topic|enrollment'
+
+api_activity_csrf:
+  path: /api/auth/activity-csrf
+  controller: AcademIA\Http\ActivityCsrfController
+  methods: [GET]
+
+api_activities_collection:
+  path: /api/families/{familyId}/activities
+  controller: AcademIA\Http\ActivitiesController
+  methods: [GET, POST]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_activity_status:
+  path: /api/families/{familyId}/activities/{activityId}
+  controller: AcademIA\Http\ActivitiesController
+  methods: [PATCH]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    activityId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'

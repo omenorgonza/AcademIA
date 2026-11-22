@@ -1,0 +1,87 @@
+export type Activity = {
+  id: string;
+  subjectId: string;
+  studentId: string;
+  kind: 'assignment' | 'exam';
+  title: string;
+  dueDate: string;
+  status: 'pending' | 'completed';
+};
+export type NewActivity = Omit<Activity, 'id' | 'status'>;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const date = /^(?:20[2-9][0-9]|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
+
+function isActivity(value: unknown): value is Activity {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === 'string' && uuid.test(item.id)
+    && typeof item.subjectId === 'string' && uuid.test(item.subjectId)
+    && typeof item.studentId === 'string' && uuid.test(item.studentId)
+    && (item.kind === 'assignment' || item.kind === 'exam')
+    && typeof item.title === 'string'
+    && typeof item.dueDate === 'string' && date.test(item.dueDate)
+    && (item.status === 'pending' || item.status === 'completed');
+}
+
+export async function listActivities(familyId: string): Promise<Activity[]> {
+  if (!uuid.test(familyId)) throw new Error('Familia no válida.');
+  const response = await fetch(`/api/families/${familyId}/activities`, {
+    credentials: 'same-origin', cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('No se pudieron consultar las actividades.');
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== 'object' || !('activities' in payload)
+      || !Array.isArray(payload.activities) || !payload.activities.every(isActivity)) {
+    throw new Error('Respuesta de actividades inválida.');
+  }
+  return payload.activities;
+}
+
+async function csrf(): Promise<string> {
+  const response = await fetch('/api/auth/activity-csrf', {
+    credentials: 'same-origin', cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('No se ha podido validar la sesión.');
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== 'object' || !('token' in payload)
+      || typeof payload.token !== 'string' || !/^[a-f0-9]{64}$/.test(payload.token)) {
+    throw new Error('Token de seguridad inválido.');
+  }
+  return payload.token;
+}
+
+async function mutate(familyId: string, path: string, method: 'POST' | 'PATCH',
+  data: Record<string, string>): Promise<void> {
+  if (!uuid.test(familyId)) throw new Error('Familia no válida.');
+  const token = await csrf();
+  const response = await fetch(`/api/families/${familyId}/activities${path}`, {
+    method, credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-Academia-CSRF': token },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error(response.status === 400
+    ? 'Comprueba los campos y la fecha.'
+    : 'No tienes permiso o la actividad no está disponible.');
+}
+
+export async function addActivity(familyId: string, activity: NewActivity): Promise<void> {
+  if (!uuid.test(activity.subjectId) || !uuid.test(activity.studentId)
+      || !['assignment', 'exam'].includes(activity.kind)
+      || typeof activity.title !== 'string'
+      || !date.test(activity.dueDate)) throw new Error('Datos de actividad inválidos.');
+  await mutate(familyId, '', 'POST', {
+    subjectId: activity.subjectId,
+    studentId: activity.studentId,
+    kind: activity.kind,
+    title: activity.title,
+    dueDate: activity.dueDate,
+  });
+}
+
+export async function setActivityStatus(familyId: string, activityId: string,
+  status: 'pending' | 'completed'): Promise<void> {
+  if (!uuid.test(activityId) || !['pending', 'completed'].includes(status)) {
+    throw new Error('Estado de actividad inválido.');
+  }
+  await mutate(familyId, `/${activityId}`, 'PATCH', { status });
+}

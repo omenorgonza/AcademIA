@@ -6,6 +6,7 @@ import { createGuardianFamily } from './create-family';
 import { acceptGuardianInvitation, issueGuardianInvitation } from './guardian-invitations';
 import { addDemoStudent, deleteDemoStudent, listDemoStudents, type DemoStudent } from './demo-students';
 import { CurriculumPanel } from './CurriculumPanel';
+import { ActivityPanel } from './ActivityPanel';
 import './styles.css';
 
 type PreviewRole = 'guardian' | 'student';
@@ -419,6 +420,7 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
             </>}
           </section>}
         {!familiesLoading && !familiesError && <CurriculumPanel families={families}/>}
+        {!familiesLoading && !familiesError && <ActivityPanel families={families}/> }
         <div className="notice">Los roles provienen de la membresía almacenada en el servidor. No se muestran datos personales de menores.</div>
         {error && <p role="alert" className="error-message">{error}</p>}
       </section>
