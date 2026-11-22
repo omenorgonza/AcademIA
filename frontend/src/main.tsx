@@ -4,6 +4,7 @@ import { fetchSession, signIn, signOut, type Session } from './session';
 import { fetchMyFamilies, type FamilyContext } from './families';
 import { createGuardianFamily } from './create-family';
 import { acceptGuardianInvitation, issueGuardianInvitation } from './guardian-invitations';
+import { addDemoStudent, deleteDemoStudent, listDemoStudents, type DemoStudent } from './demo-students';
 import './styles.css';
 
 type PreviewRole = 'guardian' | 'student';
@@ -151,6 +152,13 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
   const [inviteError, setInviteError] = React.useState('');
   const [inviteBusy, setInviteBusy] = React.useState(false);
   const [inviteStatus, setInviteStatus] = React.useState('');
+  const [demoFamily, setDemoFamily] = React.useState('');
+  const [demoNumber, setDemoNumber] = React.useState('1');
+  const [demoStudents, setDemoStudents] = React.useState<DemoStudent[]>([]);
+  const [demoStatus, setDemoStatus] = React.useState('');
+  const [demoError, setDemoError] = React.useState('');
+  const [demoBusy, setDemoBusy] = React.useState(false);
+  const [demoAcknowledged, setDemoAcknowledged] = React.useState(false);
 
   React.useEffect(() => {
     const abort = new AbortController();
@@ -226,6 +234,52 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
       setInviteError(cause instanceof Error ? cause.message : 'No se ha podido aceptar la invitación.');
     } finally {
       setInviteBusy(false);
+    }
+  }
+
+  async function loadDemoStudents(familyId: string) {
+    setDemoFamily(familyId);
+    setDemoError('');
+    setDemoStatus('');
+    setDemoStudents([]);
+    if (!familyId) return;
+    try {
+      setDemoStudents(await listDemoStudents(familyId));
+    } catch (cause) {
+      setDemoError(cause instanceof Error ? cause.message : 'No se pudieron consultar los perfiles ficticios.');
+    }
+  }
+
+  async function submitDemoStudent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (demoBusy || !demoAcknowledged) return;
+    setDemoBusy(true);
+    setDemoError('');
+    setDemoStatus('');
+    try {
+      await addDemoStudent(demoFamily, Number(demoNumber));
+      setDemoStudents(await listDemoStudents(demoFamily));
+      setDemoStatus('Perfil ficticio creado. No se ha registrado ninguna identidad de menor.');
+    } catch (cause) {
+      setDemoError(cause instanceof Error ? cause.message : 'Error al crear el perfil ficticio.');
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function removeDemoStudent(studentId: string) {
+    if (demoBusy) return;
+    setDemoBusy(true);
+    setDemoError('');
+    setDemoStatus('');
+    try {
+      await deleteDemoStudent(demoFamily, studentId);
+      setDemoStudents(await listDemoStudents(demoFamily));
+      setDemoStatus('Perfil ficticio eliminado de la base de datos.');
+    } catch (cause) {
+      setDemoError(cause instanceof Error ? cause.message : 'Error al eliminar el perfil ficticio.');
+    } finally {
+      setDemoBusy(false);
     }
   }
 
@@ -326,6 +380,42 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
             </form>
             {inviteError && <p role="alert" className="error-message">{inviteError}</p>}
             {inviteStatus && <p role="status">{inviteStatus}</p>}
+          </section>}
+        {!familiesLoading && !familiesError && families.some(family => family.role === 'guardian') &&
+          <section aria-labelledby="demo-students-heading">
+            <h2 id="demo-students-heading">Perfiles de alumnos ficticios (desarrollo)</h2>
+            <p>Esta función requiere activación explícita del backend. Solo utiliza códigos «Demo N»; no introduzcas información real de menores ni interpretes la confirmación como consentimiento legal.</p>
+            <label htmlFor="demo-student-family">Familia para pruebas</label>
+            <select id="demo-student-family" value={demoFamily} disabled={demoBusy}
+              onChange={event => { void loadDemoStudents(event.target.value); }}>
+              <option value="">Selecciona una familia</option>
+              {families.filter(f => f.role === 'guardian').map(f =>
+                <option key={f.familyId} value={f.familyId}>{f.familyId}</option>)}
+            </select>
+            {demoFamily && <>
+              <form onSubmit={submitDemoStudent}>
+                <label htmlFor="demo-number">Número ficticio (1–999)</label>
+                <input id="demo-number" type="number" min={1} max={999} step={1}
+                  value={demoNumber} disabled={demoBusy} required
+                  onChange={event => setDemoNumber(event.target.value)}/>
+                <label className="demo-confirmation">
+                  <input type="checkbox" checked={demoAcknowledged} disabled={demoBusy}
+                    onChange={event => setDemoAcknowledged(event.target.checked)}/>
+                  Confirmo que no se usarán nombres ni datos reales de menores y que este registro no es consentimiento parental verificado.
+                </label>
+                <button className="button primary" type="submit" disabled={demoBusy || !demoAcknowledged}>Crear perfil ficticio</button>
+              </form>
+              <div className="activities">
+                {demoStudents.map(student =>
+                  <article className="activity" key={student.studentId}>
+                    <span className="activity-details"><b>{student.alias}</b><span>Datos exclusivamente ficticios</span></span>
+                    <button className="button secondary" type="button" disabled={demoBusy}
+                      onClick={() => { void removeDemoStudent(student.studentId); }}>Eliminar</button>
+                  </article>)}
+              </div>
+              {demoError && <p className="error-message" role="alert">{demoError}</p>}
+              {demoStatus && <p role="status">{demoStatus}</p>}
+            </>}
           </section>}
         <div className="notice">Los roles provienen de la membresía almacenada en el servidor. No se muestran datos personales de menores.</div>
         {error && <p role="alert" className="error-message">{error}</p>}
