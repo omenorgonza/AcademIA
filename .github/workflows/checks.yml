@@ -58,6 +58,9 @@ jobs:
         working-directory: backend
       - name: Vite to Symfony API proxy smoke
         run: bash backend/bin/frontend-api-proxy-smoke.sh
+      - name: Initial guardian bootstrap (ephemeral CI database only)
+        run: bash bin/bootstrap-guardian-smoke.sh
+        working-directory: backend
 
   frontend:
     runs-on: ubuntu-latest
