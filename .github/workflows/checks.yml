@@ -135,6 +135,8 @@ jobs:
         run: php backend/bin/demo-student-db-smoke.php
       - name: Demo student API method routing smoke
         run: php backend/bin/demo-student-route-smoke.php
+      - name: Curriculum PostgreSQL adversarial smoke
+        run: php backend/bin/curriculum-db-smoke.php
       - name: Browser -> React -> Symfony REST -> PostgreSQL E2E
         working-directory: frontend
         run: npm run test:e2e
