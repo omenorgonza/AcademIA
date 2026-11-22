@@ -90,11 +90,12 @@ final readonly class DbalActivityRepository implements ActivityRepository
 
             $updated = $db->executeStatement(
                 "UPDATE study_activity SET status=:status,
-                    completed_at = CASE WHEN :status = 'completed' THEN
+                    completed_at = CASE WHEN :statusForTimestamp = 'completed' THEN
                         COALESCE(completed_at, NOW()) ELSE NULL END
                  WHERE id=:id AND family_id=:family",
                 [
-                    'status' => $status, 'id' => $activityId, 'family' => $familyId,
+                    'status' => $status, 'statusForTimestamp' => $status,
+                    'id' => $activityId, 'family' => $familyId,
                 ],
             );
             return $updated === 1 ? true : null;
