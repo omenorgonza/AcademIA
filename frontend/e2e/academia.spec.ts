@@ -170,17 +170,19 @@ test('student cannot issue or accept guardian invitations', async ({ page }) => 
 });
 
 test('invitation mutation denies missing CSRF and foreign family issuer', async ({ page }) => {
-  await signIn(page, 'e2e-second-guardian@example.invalid', 'Second-Guardian-E2E-123');
-  const withoutCsrf = await page.request.post(`/api/families/${FAMILY_B}/guardian-invitations`, {
-    data: { email: 'e2e-guardian@example.invalid' },
+  // Previous acceptance granted the secondary guardian access to FAMILY_A.
+  // The original guardian still has no membership in FAMILY_B.
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  const withoutCsrf = await page.request.post(`/api/families/${FAMILY_A}/guardian-invitations`, {
+    data: { email: 'e2e-second-guardian@example.invalid' },
   });
   expect(withoutCsrf.status()).toBe(403);
 
   const csrf = await page.request.get('/api/auth/guardian-invitation-token');
   const { token } = await csrf.json();
-  const foreign = await page.request.post(`/api/families/${FAMILY_A}/guardian-invitations`, {
+  const foreign = await page.request.post(`/api/families/${FAMILY_B}/guardian-invitations`, {
     headers: { 'X-Academia-CSRF': token },
-    data: { email: 'e2e-guardian@example.invalid' },
+    data: { email: 'e2e-second-guardian@example.invalid' },
   });
   expect(foreign.status()).toBe(404);
 });
