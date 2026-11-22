@@ -45,7 +45,7 @@ final readonly class ActivityService
         }
 
         if (!is_string($data['dueDate'])
-            || preg_match('/^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/D', $data['dueDate']) !== 1) {
+            || preg_match('/^(?:20[2-9][0-9]|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/D', $data['dueDate']) !== 1) {
             throw new InvalidArgumentException('Invalid due date.');
         }
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $data['dueDate']);
