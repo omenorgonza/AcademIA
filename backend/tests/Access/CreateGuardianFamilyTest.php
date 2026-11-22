@@ -8,6 +8,7 @@ use AcademIA\Access\CreateGuardianFamily;
 use AcademIA\Access\FamilyCreationRepository;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class CreateGuardianFamilyTest extends TestCase
 {
@@ -37,7 +38,7 @@ final class CreateGuardianFamilyTest extends TestCase
         self::assertCount(1, $repository->created);
     }
 
-    /** @dataProvider invalidAliasProvider */
+    #[DataProvider('invalidAliasProvider')]
     public function testRejectsInvalidAlias(string $alias): void
     {
         $repository = new class implements FamilyCreationRepository {
