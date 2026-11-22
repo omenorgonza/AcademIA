@@ -12,9 +12,6 @@ $kernel->boot();
 $router = $kernel->getContainer()->get('router');
 $family = '00000000-0000-4000-8000-000000000713';
 $student = '2001c9ff-001d-4b5a-b4dd-7713d880123a';
-$route = $router->getRouteCollection()->get('api_delete_demo_student');
-echo 'DELETE regex: ' . ($route?->compile()->getRegex() ?? 'MISSING') . "\\n";
-echo 'DELETE methods: ' . implode(',', $route?->getMethods() ?? []) . "\\n";
 
 foreach ([
     ['GET', "/api/families/$family/demo-students", 'api_list_demo_students'],
