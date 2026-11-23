@@ -31,7 +31,7 @@ final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
             ['key' => $providerKey],
         );
 
-        return $blocked === false || $blocked === 'f' || $blocked === false || $blocked === 0;
+        return !in_array($blocked, [true, 't', '1', 1], true);
     }
 
     public function reportFailure(string $providerKey): void
