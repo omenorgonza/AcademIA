@@ -10,11 +10,12 @@ use InvalidArgumentException;
 
 /**
  * Persistent circuit breaker. The provider key contains no tenant or student data.
- * After three successive failures, block for 60 seconds. When cooldown passes,
- * requests may retry; a successful response resets the counter.
+ * After three successive failures, block for 60 seconds. A leased recovery
+ * probe remains latched until feedback arrives. A successful response resets
+ * the counter; a failed probe renews the cooldown.
  *
- * This is a readiness building block, NOT a network timeout or a half-open
- * single-probe implementation. The remote adapter must enforce both.
+ * This is NOT a network timeout. Provider-only feedback is not correlated
+ * to lease IDs yet: remote adapters must NOT use it until that is addressed.
  */
 final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
 {
