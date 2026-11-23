@@ -84,3 +84,6 @@ services:
 
   AcademIA\Tutoring\TutorUsageLedger:
     alias: AcademIA\Infrastructure\Persistence\DbalTutorUsageLedger
+
+  AcademIA\Tutoring\TutorCircuitBreaker:
+    alias: AcademIA\Infrastructure\Persistence\DbalTutorCircuitBreaker
