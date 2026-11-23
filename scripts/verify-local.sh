@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # Complete local replacement for checks.yml, using disposable test databases.
-# Run from WSL/Linux/macOS: bash scripts/verify-local.sh
+# Run with Docker: bash scripts/verify-local.sh
+# Run in Codespaces without Docker: bash scripts/verify-local.sh --local-postgres
 set -Eeuo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-for tool in bash docker php composer node npm curl; do
+mode="${1:-docker}"
+[[ "$#" -le 1 && ( "$mode" == "docker" || "$mode" == "--local-postgres" ) ]] \
+  || fail "Usage: bash scripts/verify-local.sh [--local-postgres]"
+for tool in bash php composer node npm curl; do
   command -v "$tool" >/dev/null 2>&1 || fail "Required program not found: $tool"
 done
-docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required"
+
 php -r 'exit(PHP_VERSION_ID >= 80400 && extension_loaded("pdo_pgsql") ? 0 : 1);' \
   || fail "PHP 8.4+ with pdo_pgsql extension is required"
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' \
@@ -22,22 +26,63 @@ node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)
 
 # No fixed host port, existing database, or shared disk volume.
 project="academia-verify-$RANDOM-$RANDOM"
-dc=(docker compose --project-name "$project" --file compose.verify.yaml)
-cleanup() {
-  "${dc[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
+pg_temp=""
+pg_bin=""
+pg_running=false
 
-echo "[1/8] Starting disposable PostgreSQL"
-"${dc[@]}" up -d --wait db
-port="$("${dc[@]}" port db 5432 | awk -F: 'END {print $NF}')"
-[[ "$port" =~ ^[0-9]+$ ]] || fail "Could not resolve Docker's ephemeral database port"
+if [[ "$mode" == "--local-postgres" ]]; then
+  for tool in python3 openssl; do
+    command -v "$tool" >/dev/null 2>&1 || fail "Required program not found: $tool"
+  done
+  pg_bin="$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type f -name initdb 2>/dev/null \
+    | sort -V | tail -n 1)"
+  [[ -n "$pg_bin" ]] || fail "PostgreSQL server binaries missing. In Codespaces: sudo apt-get update && sudo apt-get install -y postgresql postgresql-client"
+  pg_bin="$(dirname "$pg_bin")"
+  for executable in pg_ctl initdb createdb; do
+    [[ -x "$pg_bin/$executable" ]] || fail "Missing PostgreSQL executable: $executable"
+  done
+  pg_temp="$(mktemp -d)"
+  chmod 700 "$pg_temp"
+  cleanup() {
+    if [[ "$pg_running" == true ]]; then
+      "$pg_bin/pg_ctl" -D "$pg_temp/data" -m immediate -w stop >/dev/null 2>&1 || true
+    fi
+    [[ -z "$pg_temp" ]] || rm -rf -- "$pg_temp"
+  }
+  trap cleanup EXIT
+  echo "[1/8] Starting disposable PostgreSQL cluster in Codespaces"
+  port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+  password="$(openssl rand -hex 16)"
+  printf '%s\n' "$password" > "$pg_temp/pwfile"
+  chmod 600 "$pg_temp/pwfile"
+  "$pg_bin/initdb" -D "$pg_temp/data" -U academia \
+    --auth-local=trust --auth-host=scram-sha-256 --pwfile="$pg_temp/pwfile" --no-instructions >/dev/null
+  "$pg_bin/pg_ctl" -D "$pg_temp/data" -l "$pg_temp/server.log" \
+    -o "-c listen_addresses=127.0.0.1 -p $port" -w start >/dev/null \
+    || { cat "$pg_temp/server.log" >&2; fail "Unable to start disposable PostgreSQL"; }
+  pg_running=true
+  export PGPASSWORD="$password"
+  "$pg_bin/createdb" -h 127.0.0.1 -p "$port" -U academia academia_test
+else
+  command -v docker >/dev/null 2>&1 || fail "Docker not found. Codespaces: use --local-postgres"
+  docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required"
+  dc=(docker compose --project-name "$project" --file compose.verify.yaml)
+  cleanup() {
+    "${dc[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
+  }
+  trap cleanup EXIT
+  echo "[1/8] Starting disposable PostgreSQL container"
+  "${dc[@]}" up -d --wait db
+  port="$("${dc[@]}" port db 5432 | awk -F: 'END {print $NF}')"
+  password="local-verification-only"
+fi
+[[ "$port" =~ ^[0-9]+$ ]] || fail "Could not resolve ephemeral PostgreSQL port"
 
 export CI=true APP_ENV=test APP_DEBUG=0
 export APP_SECRET=academia-disposable-local-test-secret
 export ACADEMIA_ALLOW_SYNTHETIC_STUDENTS=yes
-test_url="postgresql://academia:local-verification-only@127.0.0.1:${port}/academia_test?serverVersion=17"
-e2e_url="postgresql://academia:local-verification-only@127.0.0.1:${port}/academia_e2e?serverVersion=17"
+test_url="postgresql://academia:${password}@127.0.0.1:${port}/academia_test?serverVersion=17"
+e2e_url="postgresql://academia:${password}@127.0.0.1:${port}/academia_e2e?serverVersion=17"
 export DATABASE_URL="$test_url"
 
 echo "[2/8] Installing dependencies (only to local vendor/node_modules)"
@@ -57,8 +102,12 @@ echo "[5/8] Frontend build and contract tests (HTTP preview covered by proxy smo
 (cd frontend && npm run build && npm test)
 
 echo "[6/8] Creating separate disposable academia_e2e database"
-"${dc[@]}" exec -T db psql -U academia -d academia_test \
-  -v ON_ERROR_STOP=1 -c 'CREATE DATABASE academia_e2e'
+if [[ "$mode" == "--local-postgres" ]]; then
+  "$pg_bin/createdb" -h 127.0.0.1 -p "$port" -U academia academia_e2e
+else
+  "${dc[@]}" exec -T db psql -U academia -d academia_test \
+    -v ON_ERROR_STOP=1 -c 'CREATE DATABASE academia_e2e'
+fi
 export DATABASE_URL="$e2e_url"
 (cd backend && php bin/migrate.php && php bin/e2e-fixtures.php)
 
@@ -70,4 +119,4 @@ php backend/bin/curriculum-db-smoke.php
 php backend/bin/activity-db-smoke.php
 (cd frontend && npx playwright install chromium && npm run test:e2e)
 
-echo "[8/8] All verification steps PASSED. The database container will now be deleted."
+echo "[8/8] All verification steps PASSED. The disposable database will now be deleted."
