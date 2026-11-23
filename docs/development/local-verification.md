@@ -1,0 +1,38 @@
+# AcademIA — Validación local sin GitHub Actions
+
+## Por qué
+GitHub Actions está bloqueado por facturación/límite de gasto del propietario, no por los tests. Para desarrollar sin ese servicio, el proyecto ofrece una validación equivalente, ejecutada por una persona o agente con acceso a terminal local.
+
+**No basta con subir código.** La norma de `AGENTS.md` sobre dos revisiones y pruebas completas sigue vigente. No se abren ni fusionan PR sin prueba verificable, aunque GitHub permita hacerlo.
+
+## Requisitos
+- Linux, macOS o **Windows 11 mediante WSL2**, Bash y Docker con `docker compose` v2.
+- PHP **8.4** con `pdo_pgsql`, Composer, Node.js **22+**, npm, curl y Docker operativo.
+- Playwright Chromium instalable; en Linux puede requerir bibliotecas del sistema. Si faltan, instalar con `cd frontend && npx playwright install --with-deps chromium` (puede requerir permisos de administrador).
+- Docker debe poder crear contenedores y descargar `postgres:17-alpine`; Composer/npm necesitan conexión de red la primera vez.
+
+## Ejecutar
+Desde raíz del repositorio:
+```bash
+unset DATABASE_URL COMPOSE_PROJECT_NAME
+bash scripts/verify-local.sh
+```
+
+El script instala dependencias, comprueba sintaxis PHP, arranca PostgreSQL desechable con puerto aleatorio, prepara `academia_test`, ejecuta PHPUnit, HTTP smokes, frontend build/tests y prepara otra base `academia_e2e` con datos **exclusivamente sintéticos**. Termina con pruebas adversariales y Playwright Chromium.
+
+**Seguridad:** no se conecta a ninguna BD preexistente, usa puerto local aleatorio, no monta volúmenes persistentes y elimina el proyecto Docker al terminar, incluso si una comprobación falla. Rechaza `DATABASE_URL` o `COMPOSE_PROJECT_NAME` preexistentes para evitar confusiones. Los scripts antiguos autorizados solo para CI reciben `CI=true` de este ejecutor, sobre bases temporales cuyos nombres están protegidos por sus propios guards.
+
+## Evidencia y revisiones
+Registrar en `docs/reviews/` para cada incremento:
+- Commit SHA y fecha de verificación.
+- Comando exacto `bash scripts/verify-local.sh`, sistema y versiones de PHP/Node/Docker.
+- Resultado real de cada fase, sin afirmar éxito si una fase no se ejecutó.
+- Revisiones independientes 1 y 2; una tercera auditoría cada tercer PR según `AGENTS.md`.
+- Opcionalmente capturar el log local redirigiendo salida: `bash scripts/verify-local.sh > verification.log 2>&1` (revisar que no incluya secretos antes de compartir).
+
+**Una ejecución local no aparece como check de GitHub.** La persona que fusiona debe examinar la evidencia de los tests y las revisiones. No se interpreta la ausencia de CI remoto como aprobación automática.
+
+## Protección del trabajo pendiente
+- Rama funcional pendiente: `feature/022-provider-concurrency-leases`.
+- Los changes de pruebas locales se desarrollan por separado; primero validar esta rama y luego rebasar o fusionar la rama funcional contra `main` y ejecutar el conjunto completo otra vez.
+- No habilitar tutor IA remoto ni tratar datos reales de menores hasta cumplir puertas de seguridad y privacidad.
