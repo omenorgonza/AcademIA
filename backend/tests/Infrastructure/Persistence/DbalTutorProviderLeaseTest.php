@@ -115,9 +115,7 @@ final class DbalTutorProviderLeaseTest extends TestCase
     {
         $circuit = new DbalTutorCircuitBreaker($this->db);
         for ($i = 0; $i < 3; ++$i) {
-            self::assertTrue((new DbalTutorProviderProbeOutcome($this->db))->resolve(
-            'demo.failed-probe', self::id(60), false,
-        ));
+            $circuit->reportFailure('demo.failed-probe');
         }
         $this->db->executeStatement(
             "UPDATE tutor_provider_circuit
@@ -129,7 +127,9 @@ final class DbalTutorProviderLeaseTest extends TestCase
         self::assertTrue($this->leases->release('demo.failed-probe', self::id(60)));
         self::assertFalse($this->leases->acquire('demo.failed-probe', self::id(61)));
 
-        $circuit->reportFailure('demo.failed-probe');
+        self::assertTrue((new DbalTutorProviderProbeOutcome($this->db))->resolve(
+            'demo.failed-probe', self::id(60), false,
+        ));
         self::assertFalse($circuit->canAttempt('demo.failed-probe'));
         self::assertSame(3, (int) $this->db->fetchOne(
             'SELECT consecutive_failures FROM tutor_provider_circuit WHERE provider_key = :key',
