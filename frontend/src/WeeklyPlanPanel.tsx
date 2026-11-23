@@ -2,9 +2,17 @@ import React from 'react';
 import type { DemoStudent } from './demo-students';
 import { getWeeklyPlan, type WeeklyPlan } from './weekly-plan';
 
+function currentMonday(): string {
+  const today = new Date();
+  const monday = new Date(today.getFullYear(), today.getMonth(),
+    today.getDate() - ((today.getDay() + 6) % 7));
+  return [monday.getFullYear(), String(monday.getMonth() + 1).padStart(2, '0'),
+    String(monday.getDate()).padStart(2, '0')].join('-');
+}
+
 export function WeeklyPlanPanel({familyId, students}: {familyId: string; students: DemoStudent[]}) {
   const [studentId, setStudentId] = React.useState('');
-  const [weekStart, setWeekStart] = React.useState('2026-11-23');
+  const [weekStart, setWeekStart] = React.useState(currentMonday);
   const [minutes, setMinutes] = React.useState(60);
   const [plan, setPlan] = React.useState<WeeklyPlan | null>(null);
   const [error, setError] = React.useState('');
