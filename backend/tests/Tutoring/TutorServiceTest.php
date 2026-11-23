@@ -9,12 +9,14 @@ use AcademIA\Activities\ActivityService;
 use AcademIA\Tutoring\OfflineDemoTutorProvider;
 use AcademIA\Tutoring\TutorProvider;
 use AcademIA\Tutoring\TutorService;
+use AcademIA\Tutoring\TutorQuota;
+use AcademIA\Tutoring\TutorQuotaExceeded;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
 final class TutorServiceTest extends TestCase
 {
-    private function service(bool $authorized = true, ?TutorProvider $provider = null): TutorService
+    private function service(bool $authorized = true, ?TutorProvider $provider = null, bool $capacity = true): TutorService
     {
         $repository = new class($authorized) implements ActivityRepository {
             public function __construct(private bool $authorized) {}
@@ -26,7 +28,15 @@ final class TutorServiceTest extends TestCase
             public function changeStatus(string $actorId, string $familyId, string $activityId, string $status): ?bool { return null; }
         };
 
-        return new TutorService($provider ?? new OfflineDemoTutorProvider(), new ActivityService($repository));
+        $quota = new class($capacity) implements TutorQuota {
+            public function __construct(private bool $capacity) {}
+            public function consume(string $actorId, string $familyId): bool
+            {
+                return $this->capacity;
+            }
+        };
+
+        return new TutorService($provider ?? new OfflineDemoTutorProvider(), new ActivityService($repository), $quota);
     }
 
     public function testReturnsPedagogicalSampleWithReplaceableProvider(): void
@@ -92,6 +102,21 @@ final class TutorServiceTest extends TestCase
         $this->service(true, $this->provider([
             'explanation' => 'text', 'exercise' => 'x', 'hint' => 'y', 'model' => '<script>',
         ]))->explain('guardian', 'family', ['topic' => 'reading', 'level' => 'primary']);
+    }
+
+    public function testQuotaExhaustionStopsProvider(): void
+    {
+        $provider = new class implements TutorProvider {
+            public function explain(string $topic, string $level): array
+            {
+                throw new \LogicException('Provider must never be called when quota is exhausted.');
+            }
+        };
+
+        $this->expectException(TutorQuotaExceeded::class);
+        $this->service(true, $provider, false)->explain('guardian', 'family', [
+            'topic' => 'reading', 'level' => 'primary',
+        ]);
     }
 
     private function provider(array $answer): TutorProvider
