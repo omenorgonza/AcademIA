@@ -77,6 +77,88 @@ final class DbalTutorProviderLeaseTest extends TestCase
         self::assertTrue($this->leases->acquire('demo.halfopen', self::id(12)));
     }
 
+    public function testReleasedHalfOpenProbeCannotBeReplacedUntilOutcome(): void
+    {
+        $circuit = new DbalTutorCircuitBreaker($this->db);
+        for ($i = 0; $i < 3; ++$i) {
+            $circuit->reportFailure('demo.single-probe');
+        }
+        $this->db->executeStatement(
+            "UPDATE tutor_provider_circuit
+                SET blocked_until = NOW() - INTERVAL '1 second'
+              WHERE provider_key = :key",
+            ['key' => 'demo.single-probe'],
+        );
+
+        self::assertTrue($this->leases->acquire('demo.single-probe', self::id(50)));
+        self::assertTrue($this->leases->release('demo.single-probe', self::id(50)));
+        self::assertFalse($this->leases->acquire('demo.single-probe', self::id(51)));
+        self::assertSame(self::id(50), $this->db->fetchOne(
+            'SELECT probe_lease_id FROM tutor_provider_circuit WHERE provider_key = :key',
+            ['key' => 'demo.single-probe'],
+        ));
+
+        $circuit->reportSuccess('demo.single-probe');
+        self::assertNull($this->db->fetchOne(
+            'SELECT probe_lease_id FROM tutor_provider_circuit WHERE provider_key = :key',
+            ['key' => 'demo.single-probe'],
+        ));
+        self::assertTrue($this->leases->acquire('demo.single-probe', self::id(51)));
+        self::assertTrue($this->leases->acquire('demo.single-probe', self::id(52)));
+    }
+
+    public function testFailedProbeReopensCircuitForFullCooldown(): void
+    {
+        $circuit = new DbalTutorCircuitBreaker($this->db);
+        for ($i = 0; $i < 3; ++$i) {
+            $circuit->reportFailure('demo.failed-probe');
+        }
+        $this->db->executeStatement(
+            "UPDATE tutor_provider_circuit
+                SET blocked_until = NOW() - INTERVAL '1 second'
+              WHERE provider_key = :key",
+            ['key' => 'demo.failed-probe'],
+        );
+        self::assertTrue($this->leases->acquire('demo.failed-probe', self::id(60)));
+        self::assertTrue($this->leases->release('demo.failed-probe', self::id(60)));
+        self::assertFalse($this->leases->acquire('demo.failed-probe', self::id(61)));
+
+        $circuit->reportFailure('demo.failed-probe');
+        self::assertFalse($circuit->canAttempt('demo.failed-probe'));
+        self::assertSame(3, (int) $this->db->fetchOne(
+            'SELECT consecutive_failures FROM tutor_provider_circuit WHERE provider_key = :key',
+            ['key' => 'demo.failed-probe'],
+        ));
+        self::assertNull($this->db->fetchOne(
+            'SELECT probe_lease_id FROM tutor_provider_circuit WHERE provider_key = :key',
+            ['key' => 'demo.failed-probe'],
+        ));
+        self::assertFalse($this->leases->acquire('demo.failed-probe', self::id(61)));
+    }
+
+    public function testExpiredHalfOpenProbeStillBlocksAnotherProbe(): void
+    {
+        $circuit = new DbalTutorCircuitBreaker($this->db);
+        for ($i = 0; $i < 3; ++$i) {
+            $circuit->reportFailure('demo.expired-probe');
+        }
+        $this->db->executeStatement(
+            "UPDATE tutor_provider_circuit
+                SET blocked_until = NOW() - INTERVAL '1 second'
+              WHERE provider_key = :key",
+            ['key' => 'demo.expired-probe'],
+        );
+        self::assertTrue($this->leases->acquire('demo.expired-probe', self::id(70)));
+        $this->db->executeStatement(
+            "UPDATE tutor_provider_lease
+                SET acquired_at = NOW() - INTERVAL '30 seconds',
+                    expires_at = NOW() - INTERVAL '1 second'
+              WHERE lease_id = :lease",
+            ['lease' => self::id(70)],
+        );
+        self::assertFalse($this->leases->acquire('demo.expired-probe', self::id(71)));
+    }
+
     public function testExpiryReclaimsCapacityButNeverReusesLeaseId(): void
     {
         self::assertTrue($this->leases->acquire('demo.expiry', self::id(20)));

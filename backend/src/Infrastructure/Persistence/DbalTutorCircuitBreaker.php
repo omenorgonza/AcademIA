@@ -10,11 +10,12 @@ use InvalidArgumentException;
 
 /**
  * Persistent circuit breaker. The provider key contains no tenant or student data.
- * After three successive failures, block for 60 seconds. When cooldown passes,
- * requests may retry; a successful response resets the counter.
+ * After three successive failures, block for 60 seconds. A leased recovery
+ * probe remains latched until feedback arrives. A successful response resets
+ * the counter; a failed probe renews the cooldown.
  *
- * This is a readiness building block, NOT a network timeout or a half-open
- * single-probe implementation. The remote adapter must enforce both.
+ * This is NOT a network timeout. Provider-only feedback is not correlated
+ * to lease IDs yet: remote adapters must NOT use it until that is addressed.
  */
 final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
 {
@@ -43,19 +44,24 @@ final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
              VALUES (:key, 1, NULL, NOW())
              ON CONFLICT (provider_key) DO UPDATE
                  SET consecutive_failures =
-                     CASE WHEN tutor_provider_circuit.blocked_until <= NOW()
+                     CASE WHEN tutor_provider_circuit.probe_lease_id IS NOT NULL
+                         THEN 3
+                         WHEN tutor_provider_circuit.blocked_until <= NOW()
                          THEN 1
                          ELSE LEAST(3, tutor_provider_circuit.consecutive_failures + 1)
                      END,
                      blocked_until =
                      CASE WHEN tutor_provider_circuit.blocked_until > NOW()
                          THEN tutor_provider_circuit.blocked_until
+                         WHEN tutor_provider_circuit.probe_lease_id IS NOT NULL
+                         THEN NOW() + INTERVAL '60 seconds'
                          WHEN tutor_provider_circuit.blocked_until <= NOW()
                          THEN NULL
                          WHEN tutor_provider_circuit.consecutive_failures >= 2
                          THEN NOW() + INTERVAL '60 seconds'
                          ELSE NULL END,
-                     last_failure_at = NOW()",
+                     last_failure_at = NOW(),
+                     probe_lease_id = NULL",
             ['key' => $providerKey],
         );
     }
@@ -67,7 +73,8 @@ final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
             "INSERT INTO tutor_provider_circuit (provider_key)
              VALUES (:key)
              ON CONFLICT (provider_key) DO UPDATE
-                 SET consecutive_failures = 0, blocked_until = NULL",
+                 SET consecutive_failures = 0, blocked_until = NULL,
+                     probe_lease_id = NULL",
             ['key' => $providerKey],
         );
     }

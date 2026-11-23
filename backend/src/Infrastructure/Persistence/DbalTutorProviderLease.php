@@ -35,7 +35,8 @@ final readonly class DbalTutorProviderLease implements TutorProviderLease
             $circuit = $this->db->fetchAssociative(
                 'SELECT consecutive_failures,
                         blocked_until IS NOT NULL AND blocked_until > NOW() AS blocked,
-                        blocked_until IS NOT NULL AND blocked_until <= NOW() AS cooled
+                        blocked_until IS NOT NULL AND blocked_until <= NOW() AS cooled,
+                        probe_lease_id
                    FROM tutor_provider_circuit WHERE provider_key = :key FOR UPDATE',
                 ['key' => $providerKey],
             );
@@ -46,6 +47,10 @@ final readonly class DbalTutorProviderLease implements TutorProviderLease
 
             $halfOpen = (int) $circuit['consecutive_failures'] === 3
                 && self::isTrue($circuit['cooled']);
+            if ($halfOpen && $circuit['probe_lease_id'] !== null) {
+                // A released/expired probe is still unresolved until circuit feedback arrives.
+                return false;
+            }
             $limit = $halfOpen ? 1 : 2;
 
             $active = (int) $this->db->fetchOne(
@@ -65,7 +70,19 @@ final readonly class DbalTutorProviderLease implements TutorProviderLease
                 ['id' => $leaseId, 'key' => $providerKey],
             );
 
-            return $inserted !== false;
+            if ($inserted === false) {
+                return false;
+            }
+
+            if ($halfOpen) {
+                $this->db->executeStatement(
+                    'UPDATE tutor_provider_circuit SET probe_lease_id = :lease
+                      WHERE provider_key = :key',
+                    ['lease' => $leaseId, 'key' => $providerKey],
+                );
+            }
+
+            return true;
         });
     }
 
