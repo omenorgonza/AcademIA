@@ -90,3 +90,6 @@ services:
 
   AcademIA\Tutoring\TutorProviderLease:
     alias: AcademIA\Infrastructure\Persistence\DbalTutorProviderLease
+
+  AcademIA\Tutoring\TutorProviderProbeOutcome:
+    alias: AcademIA\Infrastructure\Persistence\DbalTutorProviderProbeOutcome

@@ -7,6 +7,7 @@ namespace AcademIA\Tests\Infrastructure\Persistence;
 use AcademIA\Infrastructure\Persistence\ConnectionFactory;
 use AcademIA\Infrastructure\Persistence\DbalTutorCircuitBreaker;
 use AcademIA\Infrastructure\Persistence\DbalTutorProviderLease;
+use AcademIA\Infrastructure\Persistence\DbalTutorProviderProbeOutcome;
 use Doctrine\DBAL\Connection;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -70,9 +71,10 @@ final class DbalTutorProviderLeaseTest extends TestCase
         self::assertFalse($this->leases->acquire('demo.halfopen', self::id(11)));
 
         self::assertTrue($this->leases->release('demo.halfopen', self::id(10)));
-        // Until the provider reports success/failure, another probe may follow;
-        // this is intentionally documented as a future hardening requirement.
-        $circuit->reportSuccess('demo.halfopen');
+        // Only the matching recovery lease can report a successful probe.
+        self::assertTrue((new DbalTutorProviderProbeOutcome($this->db))->resolve(
+            'demo.halfopen', self::id(10), true,
+        ));
         self::assertTrue($this->leases->acquire('demo.halfopen', self::id(11)));
         self::assertTrue($this->leases->acquire('demo.halfopen', self::id(12)));
     }
@@ -98,7 +100,9 @@ final class DbalTutorProviderLeaseTest extends TestCase
             ['key' => 'demo.single-probe'],
         ));
 
-        $circuit->reportSuccess('demo.single-probe');
+        self::assertTrue((new DbalTutorProviderProbeOutcome($this->db))->resolve(
+            'demo.single-probe', self::id(50), true,
+        ));
         self::assertNull($this->db->fetchOne(
             'SELECT probe_lease_id FROM tutor_provider_circuit WHERE provider_key = :key',
             ['key' => 'demo.single-probe'],
@@ -123,7 +127,9 @@ final class DbalTutorProviderLeaseTest extends TestCase
         self::assertTrue($this->leases->release('demo.failed-probe', self::id(60)));
         self::assertFalse($this->leases->acquire('demo.failed-probe', self::id(61)));
 
-        $circuit->reportFailure('demo.failed-probe');
+        self::assertTrue((new DbalTutorProviderProbeOutcome($this->db))->resolve(
+            'demo.failed-probe', self::id(60), false,
+        ));
         self::assertFalse($circuit->canAttempt('demo.failed-probe'));
         self::assertSame(3, (int) $this->db->fetchOne(
             'SELECT consecutive_failures FROM tutor_provider_circuit WHERE provider_key = :key',
