@@ -12,6 +12,7 @@ final readonly class TutorService
     public function __construct(
         private TutorProvider $provider,
         private ActivityService $activities,
+        private TutorQuota $quota,
     ) {
     }
 
@@ -28,6 +29,10 @@ final readonly class TutorService
         // Reuses the current family-scoped, active-guardian authorization boundary.
         if ($this->activities->list($actorId, $familyId) === null) {
             return null;
+        }
+
+        if (!$this->quota->consume($actorId, $familyId)) {
+            throw new TutorQuotaExceeded();
         }
 
         $result = $this->provider->explain($input['topic'], $input['level']);
