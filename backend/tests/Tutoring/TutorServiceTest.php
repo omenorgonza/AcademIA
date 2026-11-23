@@ -64,15 +64,44 @@ final class TutorServiceTest extends TestCase
 
     public function testRejectsMalformedProviderOutput(): void
     {
-        $provider = new class implements TutorProvider {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->service(true, $this->provider(['explanation' => '', 'exercise' => 'x', 'hint' => 'y', 'model' => 'z']))
+            ->explain('guardian', 'family', ['topic' => 'reading', 'level' => 'primary']);
+    }
+
+    public function testRejectsExtraProviderFields(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->service(true, $this->provider([
+            'explanation' => 'text', 'exercise' => 'x', 'hint' => 'y',
+            'model' => 'offline-demo-v1', 'student_name' => 'private',
+        ]))->explain('guardian', 'family', ['topic' => 'reading', 'level' => 'primary']);
+    }
+
+    public function testRejectsControlCharacters(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->service(true, $this->provider([
+            'explanation' => "text\x00hidden", 'exercise' => 'x', 'hint' => 'y', 'model' => 'offline-demo-v1',
+        ]))->explain('guardian', 'family', ['topic' => 'reading', 'level' => 'primary']);
+    }
+
+    public function testRejectsMalformedProviderIdentifiers(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->service(true, $this->provider([
+            'explanation' => 'text', 'exercise' => 'x', 'hint' => 'y', 'model' => '<script>',
+        ]))->explain('guardian', 'family', ['topic' => 'reading', 'level' => 'primary']);
+    }
+
+    private function provider(array $answer): TutorProvider
+    {
+        return new class($answer) implements TutorProvider {
+            public function __construct(private array $answer) {}
             public function explain(string $topic, string $level): array
             {
-                return ['explanation' => '', 'exercise' => 'x', 'hint' => 'y', 'model' => 'z'];
+                return $this->answer;
             }
         };
-        $this->expectException(\UnexpectedValueException::class);
-        $this->service(true, $provider)->explain('guardian', 'family', [
-            'topic' => 'reading', 'level' => 'primary',
-        ]);
     }
 }
