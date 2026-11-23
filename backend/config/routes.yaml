@@ -122,3 +122,15 @@ api_weekly_plan:
   methods: [GET]
   requirements:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_tutor_csrf:
+  path: /api/auth/tutor-csrf
+  controller: AcademIA\Http\TutorCsrfController
+  methods: [GET]
+
+api_tutor_explain:
+  path: /api/families/{familyId}/tutor/explain
+  controller: AcademIA\Http\TutorController
+  methods: [POST]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'

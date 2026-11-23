@@ -68,3 +68,10 @@ services:
   AcademIA\Activities\ActivityService: ~
 
   AcademIA\Planning\WeeklyPlanner: ~
+
+  AcademIA\Tutoring\TutorProvider:
+    alias: AcademIA\Tutoring\OfflineDemoTutorProvider
+
+  AcademIA\Tutoring\OfflineDemoTutorProvider: ~
+
+  AcademIA\Tutoring\TutorService: ~
