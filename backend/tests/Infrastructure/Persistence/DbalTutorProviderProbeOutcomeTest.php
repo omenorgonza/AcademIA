@@ -74,6 +74,9 @@ final class DbalTutorProviderProbeOutcomeTest extends TestCase
         $second = self::id(11);
         self::assertTrue($this->leases->acquire('demo.retry', $first));
         self::assertTrue($this->outcomes->resolve('demo.retry', $first, false));
+        // Completing the probe outcome does not release its concurrency lease.
+        // The transport must release it explicitly before starting another probe.
+        self::assertTrue($this->leases->release('demo.retry', $first));
         self::assertFalse($this->outcomes->resolve('demo.retry', $first, true));
         self::assertFalse($this->circuit->canAttempt('demo.retry'));
 
