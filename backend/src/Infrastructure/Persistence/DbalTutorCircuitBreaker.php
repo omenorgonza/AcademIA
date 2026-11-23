@@ -28,7 +28,8 @@ final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
     {
         self::validateKey($providerKey);
         $blocked = $this->db->fetchOne(
-            'SELECT blocked_until IS NOT NULL AND blocked_until > NOW()
+            'SELECT (blocked_until IS NOT NULL AND blocked_until > NOW())
+                    OR probe_lease_id IS NOT NULL
              FROM tutor_provider_circuit WHERE provider_key = :key',
             ['key' => $providerKey],
         );
