@@ -81,3 +81,6 @@ services:
 
   AcademIA\Tutoring\TutorBudget:
     alias: AcademIA\Infrastructure\Persistence\DbalTutorBudget
+
+  AcademIA\Tutoring\TutorUsageLedger:
+    alias: AcademIA\Infrastructure\Persistence\DbalTutorUsageLedger
