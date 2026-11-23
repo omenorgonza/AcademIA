@@ -1,4 +1,5 @@
 import React from 'react';
+import { TutorPanel } from './TutorPanel';
 import { WeeklyPlanPanel } from './WeeklyPlanPanel';
 import type { FamilyContext } from './families';
 import { getCurriculum, type Curriculum } from './curriculum';
@@ -147,6 +148,7 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
         </article>)}
       </section>
       <WeeklyPlanPanel familyId={familyId} students={students} />
+      <TutorPanel familyId={familyId} />
     </>}
   </section>;
 }
