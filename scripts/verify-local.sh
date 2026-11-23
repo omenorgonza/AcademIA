@@ -58,7 +58,7 @@ if [[ "$mode" == "--local-postgres" ]]; then
   "$pg_bin/initdb" -D "$pg_temp/data" -U academia \
     --auth-local=trust --auth-host=scram-sha-256 --pwfile="$pg_temp/pwfile" --no-instructions >/dev/null
   "$pg_bin/pg_ctl" -D "$pg_temp/data" -l "$pg_temp/server.log" \
-    -o "-c listen_addresses=127.0.0.1 -p $port" -w start >/dev/null \
+    -o "-c listen_addresses=127.0.0.1 -c unix_socket_directories=$pg_temp -p $port" -w start >/dev/null \
     || { cat "$pg_temp/server.log" >&2; fail "Unable to start disposable PostgreSQL"; }
   pg_running=true
   export PGPASSWORD="$password"
