@@ -87,3 +87,6 @@ services:
 
   AcademIA\Tutoring\TutorCircuitBreaker:
     alias: AcademIA\Infrastructure\Persistence\DbalTutorCircuitBreaker
+
+  AcademIA\Tutoring\TutorProviderLease:
+    alias: AcademIA\Infrastructure\Persistence\DbalTutorProviderLease
