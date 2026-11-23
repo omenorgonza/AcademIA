@@ -53,16 +53,8 @@ echo "[4/8] Backend HTTP and initial provisioning smoke"
 bash backend/bin/frontend-api-proxy-smoke.sh
 (cd backend && bash bin/bootstrap-guardian-smoke.sh)
 
-echo "[5/8] Frontend build, contract tests and preview"
+echo "[5/8] Frontend build and contract tests (HTTP preview covered by proxy smoke)"
 (cd frontend && npm run build && npm test)
-(
-  cd frontend
-  npm run dev -- --host 127.0.0.1 > /tmp/academia-local-vite-${project}.log 2>&1 &
-  vite_pid=$!
-  trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
-  curl --retry 15 --retry-delay 1 --retry-connrefused --fail --silent --show-error \
-    http://127.0.0.1:5173/ | grep -q 'id="root"'
-)
 
 echo "[6/8] Creating separate disposable academia_e2e database"
 "${dc[@]}" exec -T db psql -U academia -d academia_test \
