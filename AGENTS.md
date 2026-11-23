@@ -19,6 +19,9 @@
 - Registrar hallazgos, correcciones y evidencia verificable. Si hay cambios tras la revisión, revalidar las partes afectadas y ejecutar las pruebas pertinentes.
 
 ### Puerta de calidad
+- La batería completa puede ejecutarse con `bash scripts/verify-local.sh` sobre PostgreSQL desechable. Registrar commit, comandos y resultados verificables de cada ejecución; GitHub Actions no es obligatorio.
+- El hecho de que GitHub Actions no se ejecute o esté bloqueado **no implica pruebas aprobadas**; si tampoco hay ejecución local, bloquear la PR y el merge.
+
 - No abrir PR si cualquiera de las dos revisiones está pendiente, hay fallos sin resolver o no se ha comprobado el impacto en funcionalidades existentes.
 - Si el entorno impide ejecutar pruebas, explicar el bloqueo y **no** presentar la revisión como superada ni abrir una PR.
 - Documentar en la descripción de cada PR: resultados de revisión 1 y 2, comandos de comprobación, resultados de tests y riesgos residuales.
