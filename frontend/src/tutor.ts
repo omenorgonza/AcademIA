@@ -16,6 +16,7 @@ export async function tutorExplain(familyId: string, topic: Topic, level: Level)
     headers: {'Content-Type': 'application/json', 'X-Academia-CSRF': token.token},
     body: JSON.stringify({topic, level}),
   });
+  if (response.status === 429) throw new Error('Has alcanzado el límite diario de 20 consultas de demostración.');
   if (!response.ok) throw new Error('No se pudo obtener la explicación.');
   const data: unknown = await response.json();
   if (!data || typeof data !== 'object' || !('answer' in data) || !data.answer

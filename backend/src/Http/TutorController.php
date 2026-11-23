@@ -6,6 +6,7 @@ namespace AcademIA\Http;
 
 use AcademIA\Infrastructure\Security\DatabaseUser;
 use AcademIA\Tutoring\TutorService;
+use AcademIA\Tutoring\TutorQuotaExceeded;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -50,6 +51,8 @@ final readonly class TutorController
                 return $fail(400, 'invalid_payload');
             }
             $answer = $this->service->explain($actor->getUserIdentifier(), $familyId, $body);
+        } catch (TutorQuotaExceeded) {
+            return $fail(429, 'daily_quota_exceeded');
         } catch (\JsonException|\InvalidArgumentException) {
             return $fail(400, 'invalid_payload');
         }
