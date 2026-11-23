@@ -26,3 +26,14 @@ test('uses CSRF and session only and parses a fixed demonstration answer', async
   assert.equal((await tutorExplain(id, 'fractions', 'primary')).model, 'offline-demo-v1');
   assert.equal(calls, 2);
 });
+
+test('shows daily quota exhaustion without leaking server payload', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return {ok: true, json: async () => ({token: 'a'.repeat(64)})};
+    return {ok: false, status: 429};
+  };
+  await assert.rejects(tutorExplain(id, 'fractions', 'secondary'), /límite diario/);
+  assert.equal(calls, 2);
+});
