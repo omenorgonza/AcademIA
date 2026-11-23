@@ -27,7 +27,9 @@ unset DATABASE_URL COMPOSE_PROJECT_NAME
 bash scripts/verify-local.sh
 ```
 
-En Codespaces sin Docker: `bash scripts/verify-local.sh --local-postgres` (instala primero los paquetes PostgreSQL que indica la guía).\n\nRequisitos y protección de datos de prueba en [Validación local](docs/development/local-verification.md). Las PR siguen exigiendo dos revisiones y pruebas reales; GitHub Actions se deja solo como opción manual mientras su facturación esté bloqueada.
+En Codespaces sin Docker: `bash scripts/verify-local.sh --local-postgres` (instala primero los paquetes PostgreSQL que indica la guía).
+
+Requisitos y protección de datos de prueba en [Validación local](docs/development/local-verification.md). Las PR siguen exigiendo dos revisiones y pruebas reales; GitHub Actions se deja solo como opción manual mientras su facturación esté bloqueada.
 
 Backend (PHP 8.4 + Composer):
 ```bash
