@@ -1,0 +1,19 @@
+# Disposable isolated PostgreSQL; never mount production volumes.
+# Project name is randomized by scripts/verify-local.sh.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: academia_test
+      POSTGRES_USER: academia
+      POSTGRES_PASSWORD: local-verification-only
+    ports:
+      - target: 5432
+        published: "0"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academia -d academia_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
