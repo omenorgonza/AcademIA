@@ -75,3 +75,6 @@ services:
   AcademIA\Tutoring\OfflineDemoTutorProvider: ~
 
   AcademIA\Tutoring\TutorService: ~
+
+  AcademIA\Tutoring\TutorQuota:
+    alias: AcademIA\Infrastructure\Persistence\DbalTutorQuota
