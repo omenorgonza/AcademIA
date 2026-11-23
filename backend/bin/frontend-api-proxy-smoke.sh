@@ -8,7 +8,7 @@ export APP_ENV=test APP_DEBUG=0
 
 php -S 127.0.0.1:8000 -t backend/public backend/public/index.php > /tmp/academia-proxy-php.log 2>&1 &
 php_pid=$!
-(cd frontend && npm run dev > /tmp/academia-proxy-vite.log 2>&1) &
+(cd frontend && exec ./node_modules/.bin/vite --host 127.0.0.1 > /tmp/academia-proxy-vite.log 2>&1) &
 vite_pid=$!
 
 cleanup() {
