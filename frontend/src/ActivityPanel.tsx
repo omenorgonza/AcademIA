@@ -148,7 +148,7 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
         </article>)}
       </section>
       <WeeklyPlanPanel familyId={familyId} students={students} />
-      <TutorPanel familyId={familyId} />
+      <TutorPanel key={familyId} familyId={familyId} />
     </>}
   </section>;
 }
