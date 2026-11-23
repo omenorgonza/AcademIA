@@ -34,7 +34,7 @@ if [[ "$mode" == "--local-postgres" ]]; then
   for tool in python3 openssl; do
     command -v "$tool" >/dev/null 2>&1 || fail "Required program not found: $tool"
   done
-  pg_bin="$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type f -name initdb 2>/dev/null \
+  pg_bin="$(find /usr/lib/postgresql -mindepth 3 -maxdepth 3 -type f -name initdb 2>/dev/null \
     | sort -V | tail -n 1)"
   [[ -n "$pg_bin" ]] || fail "PostgreSQL server binaries missing. In Codespaces: sudo apt-get update && sudo apt-get install -y postgresql postgresql-client"
   pg_bin="$(dirname "$pg_bin")"
