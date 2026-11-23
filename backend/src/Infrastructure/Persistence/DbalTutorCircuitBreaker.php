@@ -14,8 +14,9 @@ use InvalidArgumentException;
  * probe remains latched until feedback arrives. A successful response resets
  * the counter; a failed probe renews the cooldown.
  *
- * This is NOT a network timeout. Provider-only feedback is not correlated
- * to lease IDs yet: remote adapters must NOT use it until that is addressed.
+ * This is NOT a network timeout. Generic provider-only feedback deliberately
+ * cannot resolve a latched recovery probe: use TutorProviderProbeOutcome with
+ * the exact lease ID. Remote transport remains disabled.
  */
 final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
 {
@@ -61,7 +62,8 @@ final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
                          THEN NOW() + INTERVAL '60 seconds'
                          ELSE NULL END,
                      last_failure_at = NOW(),
-                     probe_lease_id = NULL",
+                     probe_lease_id = NULL
+             WHERE tutor_provider_circuit.probe_lease_id IS NULL",
             ['key' => $providerKey],
         );
     }
@@ -74,7 +76,8 @@ final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
              VALUES (:key)
              ON CONFLICT (provider_key) DO UPDATE
                  SET consecutive_failures = 0, blocked_until = NULL,
-                     probe_lease_id = NULL",
+                     probe_lease_id = NULL
+             WHERE tutor_provider_circuit.probe_lease_id IS NULL",
             ['key' => $providerKey],
         );
     }
