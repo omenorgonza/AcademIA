@@ -19,6 +19,16 @@ Plataforma educativa familiar para secundaria: planificación trimestral, agenda
 - `compose.yaml`: PostgreSQL local para siguientes fases.
 
 ## Desarrollo
+
+**Validación local completa (sin depender de GitHub Actions):**
+
+```bash
+unset DATABASE_URL COMPOSE_PROJECT_NAME
+bash scripts/verify-local.sh
+```
+
+Requisitos y protección de datos de prueba en [Validación local](docs/development/local-verification.md). Las PR siguen exigiendo dos revisiones y pruebas reales; GitHub Actions se deja solo como opción manual mientras su facturación esté bloqueada.
+
 Backend (PHP 8.4 + Composer):
 ```bash
 cd backend
