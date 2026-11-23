@@ -42,13 +42,14 @@ final readonly class DbalTutorBudget implements TutorBudget
                 AND EXISTS (
                     SELECT 1 FROM family_membership m
                     INNER JOIN app_user u ON u.id = m.user_id
-                     WHERE m.family_id = EXCLUDED.family_id AND m.user_id = :actor
+                     WHERE m.family_id = EXCLUDED.family_id AND m.user_id = :actorConflict
                        AND m.role = 'guardian' AND m.is_active = TRUE AND u.is_active = TRUE
                 )
              RETURNING reserved_cents",
             [
                 'family' => $familyId,
                 'actor' => $actorId,
+                'actorConflict' => $actorId,
                 'tokens' => $maxTokens,
                 'cents' => $maxCents,
                 'maxTokens' => self::DAILY_TOKENS,
