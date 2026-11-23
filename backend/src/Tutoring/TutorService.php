@@ -31,11 +31,23 @@ final readonly class TutorService
         }
 
         $result = $this->provider->explain($input['topic'], $input['level']);
-        foreach (['explanation', 'exercise', 'hint', 'model'] as $key) {
-            if (!isset($result[$key]) || !is_string($result[$key])
-                || trim($result[$key]) === '' || mb_strlen($result[$key]) > 1000) {
+        $expected = ['explanation', 'exercise', 'hint', 'model'];
+        if (array_keys($result) !== $expected) {
+            throw new \UnexpectedValueException('Unexpected provider output fields.');
+        }
+
+        foreach ($expected as $key) {
+            if (!is_string($result[$key])
+                || trim($result[$key]) === ''
+                || mb_strlen($result[$key]) > 1000
+                || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $result[$key]) === 1) {
                 throw new \UnexpectedValueException('Invalid provider output.');
             }
+        }
+
+        // Provider labels are identifiers, not prose or user-controlled markup.
+        if (!preg_match('/\A[a-z0-9][a-z0-9._-]{0,63}\z/D', $result['model'])) {
+            throw new \UnexpectedValueException('Invalid provider identifier.');
         }
 
         return $result;
