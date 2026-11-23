@@ -78,3 +78,6 @@ services:
 
   AcademIA\Tutoring\TutorQuota:
     alias: AcademIA\Infrastructure\Persistence\DbalTutorQuota
+
+  AcademIA\Tutoring\TutorBudget:
+    alias: AcademIA\Infrastructure\Persistence\DbalTutorBudget
