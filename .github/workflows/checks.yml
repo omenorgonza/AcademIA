@@ -1,8 +1,19 @@
 name: checks
 on:
-  # Disabled on push/PR while GitHub Actions billing is unavailable.
-  # Manual optional check only: local script is the primary quality gate.
+  # Public repository: Actions minutes are free. The Equipo IA coordinator waits for these
+  # jobs (backend, frontend, e2e) on every PR; push to main gives the panel its baseline.
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+
+# Read-only token: forks and agent branches can never write through this workflow.
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:

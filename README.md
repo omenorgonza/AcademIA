@@ -29,7 +29,7 @@ bash scripts/verify-local.sh
 
 En Codespaces sin Docker: `bash scripts/verify-local.sh --local-postgres` (instala primero los paquetes PostgreSQL que indica la guía).
 
-Requisitos y protección de datos de prueba en [Validación local](docs/development/local-verification.md). Las PR siguen exigiendo dos revisiones y pruebas reales; GitHub Actions se deja solo como opción manual mientras su facturación esté bloqueada.
+Requisitos y protección de datos de prueba en [Validación local](docs/development/local-verification.md). Las PR siguen exigiendo dos revisiones y pruebas reales; `checks` se ejecuta en cada PR y en cada push a `main`.
 
 Backend (PHP 8.4 + Composer):
 ```bash
@@ -50,6 +50,10 @@ Base de datos:
 docker compose up -d db
 ```
 La interfaz usa datos de demostración; aún no hay autenticación ni conexión a base de datos. No subir datos reales de menores.
+
+## Equipo IA
+
+El desarrollo se coordina desde el panel local de [Equipo IA](https://github.com/omenorgonza/equipo-ia): tareas en el tablero del proyecto, agentes trabajando en worktrees y PR en borrador hasta que `checks` (jobs `backend`, `frontend`, `e2e`) termine en verde. Las reglas para agentes están en [AGENTS.md](AGENTS.md).
 
 ## Próximos pasos
 1. Symfony 7: autenticación, familias y permisos por recurso.
