@@ -4,7 +4,7 @@ import {
 } from './exercises';
 
 /** SPEC-029: practise validated topics and read formative, explained feedback (never a grade). */
-export function StudentExercises() {
+export function StudentExercises({ onChange }: { onChange?: () => void }) {
   const [topics, setTopics] = React.useState<PracticeTopic[]>([]);
   const [exercises, setExercises] = React.useState<Exercise[]>([]);
   const [topicId, setTopicId] = React.useState('');
@@ -29,6 +29,7 @@ export function StudentExercises() {
     try {
       await action();
       await reload();
+      onChange?.();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se ha podido completar la acción.');
     } finally {
@@ -75,6 +76,13 @@ export function StudentExercises() {
           </ul>
           <span>{exercise.feedback.nextStep}</span>
         </>}
+        {/* SPEC-030: the newest review of your tutor replaces or confirms the automatic correction. */}
+        {exercise.review && <span role="note" aria-label="Revisión del tutor">
+          {exercise.review.decision === 'confirmed'
+            ? 'Tu tutor ha revisado y confirmado esta corrección.'
+            : 'Tu tutor ha anulado esta corrección automática.'}
+          {exercise.review.comment && ` Comentario del tutor: ${exercise.review.comment}`}
+        </span>}
       </span>
     </article>)}
   </section>;

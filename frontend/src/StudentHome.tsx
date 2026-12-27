@@ -2,6 +2,8 @@ import React from 'react';
 import { signOut } from './session';
 import { currentMonday } from './WeeklyPlanPanel';
 import { StudentExercises } from './StudentExercises';
+import { getStudentProgress, type ProgressSummary } from './progress';
+import { ProgressSummaryView } from './ProgressSummaryView';
 import {
   getStudentOverview, getStudentPlan, markAssignment, redeemStudentCode,
   type StudentOverview, type StudentPlanDay,
@@ -49,6 +51,7 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
   const [days, setDays] = React.useState<StudentPlanDay[]>([]);
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [progressVersion, setProgressVersion] = React.useState(0);
 
   const reload = React.useCallback(async () => {
     try {
@@ -69,6 +72,7 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
     try {
       await markAssignment(id, status);
       await reload();
+      setProgressVersion(version => version + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo guardar.');
     } finally {
@@ -119,6 +123,24 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
         </span>
       </article>)}
     </section>
-    <StudentExercises/>
+    <StudentExercises onChange={() => setProgressVersion(version => version + 1)}/>
+    <StudentProgress version={progressVersion}/>
   </main>;
+}
+
+/** SPEC-030: own progress, reloaded after each answer; it already includes the tutor's reviews. */
+function StudentProgress({ version }: { version: number }) {
+  const [summary, setSummary] = React.useState<ProgressSummary | null>(null);
+  const [error, setError] = React.useState('');
+
+  React.useEffect(() => {
+    getStudentProgress().then(progress => { setSummary(progress); setError(''); }, (cause: unknown) =>
+      setError(cause instanceof Error ? cause.message : 'No se pudo cargar tu progreso.'));
+  }, [version]);
+
+  return <section aria-labelledby="student-progress-heading">
+    <h2 id="student-progress-heading">Tu progreso</h2>
+    {error && <p role="alert" className="error-message">{error}</p>}
+    {summary && <ProgressSummaryView summary={summary} label="Resumen de tu progreso"/>}
+  </section>;
 }

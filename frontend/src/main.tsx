@@ -8,6 +8,7 @@ import { addDemoStudent, deleteDemoStudent, listDemoStudents, type DemoStudent }
 import { CurriculumPanel } from './CurriculumPanel';
 import { ActivityPanel } from './ActivityPanel';
 import { StudentAccessControls } from './StudentAccessControls';
+import { StudentProgressPanel } from './StudentProgressPanel';
 import { StudentCodeLogin, StudentHome } from './StudentHome';
 import './styles.css';
 
@@ -412,9 +413,10 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
               </form>
               <div className="activities">
                 {demoStudents.map(student =>
-                  <article className="activity" key={student.studentId}>
+                  <article className="activity activity-managed" key={student.studentId}>
                     <span className="activity-details"><b>{student.alias}</b><span>Datos exclusivamente ficticios</span></span>
                     <StudentAccessControls familyId={demoFamily} studentId={student.studentId}/>
+                    <StudentProgressPanel familyId={demoFamily} studentId={student.studentId} alias={student.alias}/>
                     <button className="button secondary" type="button" disabled={demoBusy}
                       onClick={() => { void removeDemoStudent(student.studentId); }}>Eliminar</button>
                   </article>)}

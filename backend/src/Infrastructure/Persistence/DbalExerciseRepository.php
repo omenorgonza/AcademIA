@@ -18,8 +18,14 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
         JOIN study_enrollment e ON e.family_id = t.family_id AND e.subject_id = t.subject_id AND e.student_id = :student
         WHERE t.family_id = :family AND t.archived_at IS NULL AND t.validated_at IS NOT NULL';
 
-    // Proposed under the topic's current validation (retire/rename/archive voids it).
-    private const CURRENT = 'EXISTS (SELECT 1 ' . self::PRACTICE . ' AND t.id = x.topic_id AND x.created_at >= t.validated_at)';
+    // Proposed under the topic's current validation (retire/rename/archive voids it). Reused by SPEC-030.
+    public const CURRENT = 'EXISTS (SELECT 1 ' . self::PRACTICE . ' AND t.id = x.topic_id AND x.created_at >= t.validated_at)';
+
+    // Active guardian of the family of a still-registered demo profile. Reused by SPEC-030.
+    public const GUARDIAN = "SELECT 1 FROM family_membership m
+           JOIN app_user u ON u.id = m.user_id AND u.is_active = TRUE
+           JOIN demo_student_registration d ON d.family_id = m.family_id AND d.student_id = :student
+         WHERE m.family_id = :family AND m.user_id = :actor AND m.role = 'guardian' AND m.is_active = TRUE";
 
     // Pending, own and still current.
     private const ANSWERABLE = 'x.family_id = :family AND x.student_id = :student AND x.id = :id AND x.answered_at IS NULL
@@ -115,25 +121,20 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
     {
         $context = $this->context($this->db, $studentUserId);
 
-        return $context === null ? null : $this->exercises($context['family'], $context['student']);
+        return $context === null ? null : $this->exercises($context['family'], $context['student'], false);
     }
 
     public function listForGuardian(string $actorId, string $familyId, string $studentId): ?array
     {
-        $allowed = $this->db->fetchOne(
-            "SELECT 1 FROM family_membership m
-               JOIN app_user u ON u.id = m.user_id AND u.is_active = TRUE
-               JOIN demo_student_registration d ON d.family_id = m.family_id AND d.student_id = :student
-             WHERE m.family_id = :family AND m.user_id = :actor AND m.role = 'guardian' AND m.is_active = TRUE",
-            ['family' => $familyId, 'student' => $studentId, 'actor' => $actorId],
-        );
+        $allowed = $this->db->fetchOne(self::GUARDIAN, ['family' => $familyId, 'student' => $studentId, 'actor' => $actorId]);
 
-        return $allowed === false ? null : $this->exercises($familyId, $studentId);
+        return $allowed === false ? null : $this->exercises($familyId, $studentId, true);
     }
 
     /** @return list<array<string,mixed>> newest first, decrypted only after authorization */
-    private function exercises(string $familyId, string $studentId): array
+    private function exercises(string $familyId, string $studentId, bool $guardian): array
     {
+        $reviews = $this->reviews($familyId, $studentId, $guardian);
         $rows = $this->db->fetchAllAssociative(
             'SELECT x.id, x.topic_id, tp.name AS topic_name, x.prompt, x.hint, x.model,
                     x.answer_ciphertext, x.feedback_ciphertext, (' . self::CURRENT . ')::int AS is_current
@@ -143,7 +144,7 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
             ['family' => $familyId, 'student' => $studentId],
         );
 
-        return array_map(function (array $row) use ($familyId, $studentId): array {
+        return array_map(function (array $row) use ($familyId, $studentId, $guardian, $reviews): array {
             $answered = is_string($row['answer_ciphertext']) && is_string($row['feedback_ciphertext']);
             $feedback = $answered ? json_decode(
                 $this->cipher->decrypt($row['feedback_ciphertext'], $familyId, $studentId, 'exercise_feedback'),
@@ -159,8 +160,35 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
                 'answer' => $answered
                     ? $this->cipher->decrypt($row['answer_ciphertext'], $familyId, $studentId, 'exercise_answer') : null,
                 'feedback' => $feedback,
-            ];
+                // SPEC-030: the newest guardian review is the effective one.
+                'review' => isset($reviews[$row['id']]) ? array_diff_key($reviews[$row['id']][0], ['reviewer' => true]) : null,
+            ] + ($guardian ? ['reviews' => $reviews[$row['id']] ?? []] : []);
         }, $rows);
+    }
+
+    /** @return array<string,list<array<string,mixed>>> exercise id => reviews, newest first */
+    private function reviews(string $familyId, string $studentId, bool $guardian): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT r.exercise_id, r.decision, r.comment_ciphertext, u.email,
+                    to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS reviewed_at
+             FROM study_exercise_review r LEFT JOIN app_user u ON u.id = r.reviewer_id
+             WHERE r.family_id = :family AND r.student_id = :student ORDER BY r.created_at DESC, r.id",
+            ['family' => $familyId, 'student' => $studentId],
+        );
+        $reviews = [];
+        foreach ($rows as $row) {
+            $reviews[(string) $row['exercise_id']][] = [
+                'decision' => (string) $row['decision'],
+                'comment' => is_string($row['comment_ciphertext'])
+                    ? $this->cipher->decrypt($row['comment_ciphertext'], $familyId, $studentId, 'exercise_review') : null,
+                'reviewedAt' => (string) $row['reviewed_at'],
+                // Only guardians see which guardian account reviewed; NULL once that account is deleted.
+                'reviewer' => $guardian && is_string($row['email']) ? $row['email'] : null,
+            ];
+        }
+
+        return $reviews;
     }
 
     /** @return array{family:string,student:string}|null */
