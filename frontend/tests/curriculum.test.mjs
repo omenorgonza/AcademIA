@@ -48,3 +48,48 @@ test('rejects malicious server payload and invalid CSRF token', async () => {
   const badToken = client(async () => respond(200, { token: 'bad' }));
   await assert.rejects(badToken.createCurriculumEntry(family, 'course', { name: 'ESO' }), /Token de seguridad/);
 });
+
+test('SPEC-026: archived flag defaults to false and active helpers hide archived ancestors', async () => {
+  const other = '00000000-0000-4000-8000-000000000716';
+  const api = client(async () => respond(200, {
+    courses: [{ id, name: 'ESO' }, { id: other, name: 'Viejo', archived: true }],
+    subjects: [{ id, courseId: id, name: 'Mates', archived: false },
+      { id: other, courseId: other, name: 'Antigua', archived: false }],
+    topics: [{ id, subjectId: id, name: 'Fracciones', archived: true },
+      { id: other, subjectId: id, name: 'Decimales' }],
+    enrollments: [],
+  }));
+  const catalog = await api.getCurriculum(family);
+  assert.equal(catalog.courses[0].archived, false);
+  // Spread copies vm-realm arrays so strict deep equality compares like with like.
+  assert.deepEqual([...api.activeSubjects(catalog)].map(item => item.name), ['Mates']);
+  assert.deepEqual([...api.activeTopics(catalog, id)].map(item => item.name), ['Decimales']);
+  assert.equal(api.activeTopics(catalog, other).length, 0);
+  const forged = client(async () => respond(200, {
+    courses: [{ id, name: 'ESO', archived: 'no' }], subjects: [], topics: [], enrollments: [],
+  }));
+  await assert.rejects(forged.getCurriculum(family), /inválida/);
+});
+
+test('SPEC-026: rename, archive and delete send one change with CSRF and map 409', async () => {
+  const calls = [];
+  let status = 200;
+  const api = client(async (path, options) => {
+    calls.push([path, options]);
+    return path.endsWith('csrf') ? respond(200, { token }) : respond(status, {});
+  });
+  await api.updateCurriculumEntry(family, 'topic', id, { name: 'Fracciones II' });
+  await api.updateCurriculumEntry(family, 'subject', id, { archived: true });
+  await api.deleteCurriculumEntry(family, 'course', id);
+  assert.equal(calls[1][0], `/api/families/${family}/curriculum/topic/${id}`);
+  assert.equal(calls[1][1].method, 'PATCH');
+  assert.equal(calls[1][1].headers['X-Academia-CSRF'], token);
+  assert.deepEqual(JSON.parse(calls[1][1].body), { name: 'Fracciones II' });
+  assert.deepEqual(JSON.parse(calls[3][1].body), { archived: true });
+  assert.equal(calls[5][1].method, 'DELETE');
+  assert.equal(calls[5][1].body, undefined);
+  status = 409;
+  await assert.rejects(api.deleteCurriculumEntry(family, 'subject', id), /archivarlo/);
+  await assert.rejects(api.deleteCurriculumEntry(family, 'enrollment', id), /inválida/);
+  await assert.rejects(api.updateCurriculumEntry(family, 'topic', 'bad', { archived: true }), /inválida/);
+});

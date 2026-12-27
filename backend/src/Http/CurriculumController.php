@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AcademIA\Http;
 
+use AcademIA\Curriculum\CurriculumHasDependencies;
 use AcademIA\Curriculum\CurriculumService;
 use AcademIA\Infrastructure\Security\DatabaseUser;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -20,7 +21,7 @@ final readonly class CurriculumController
     ) {
     }
 
-    public function __invoke(Request $request, string $familyId, ?string $kind = null): JsonResponse
+    public function __invoke(Request $request, string $familyId, ?string $kind = null, ?string $id = null): JsonResponse
     {
         $headers = ['Cache-Control' => 'private, no-store'];
         $answer = static fn (int $status, string $error): JsonResponse =>
@@ -49,29 +50,43 @@ final readonly class CurriculumController
             return $answer(403, 'forbidden');
         }
 
-        if (!str_starts_with((string) $request->headers->get('Content-Type'), 'application/json')) {
-            return $answer(415, 'unsupported_media_type');
+        if ($kind === null) {
+            return $answer(404, 'not_found');
+        }
+        $data = [];
+        if (!$request->isMethod('DELETE')) {
+            if (!str_starts_with((string) $request->headers->get('Content-Type'), 'application/json')) {
+                return $answer(415, 'unsupported_media_type');
+            }
+            try {
+                $data = json_decode($request->getContent(), true, 8, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                $data = null;
+            }
+            if (!is_array($data)) {
+                return $answer(400, 'invalid_payload');
+            }
         }
 
         try {
-            $data = json_decode($request->getContent(), true, 8, JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            $data = null;
-        }
-        if (!is_array($data) || $kind === null) {
-            return $answer(400, 'invalid_payload');
-        }
-        try {
-            $id = $this->curriculum->create($actorId, $familyId, $kind, $data);
+            $result = match (true) {
+                $request->isMethod('POST') => $this->curriculum->create($actorId, $familyId, $kind, $data),
+                $id === null => null,
+                $request->isMethod('PATCH') => $this->curriculum->update($actorId, $familyId, $kind, $id, $data),
+                default => $this->curriculum->delete($actorId, $familyId, $kind, $id),
+            };
         } catch (\InvalidArgumentException) {
             return $answer(400, 'invalid_payload');
+        } catch (CurriculumHasDependencies) {
+            return $answer(409, 'has_dependencies');
         } catch (\DomainException) {
             return $answer(409, 'already_enrolled');
         }
-        if ($id === null) {
+        if ($result === null) {
             return $answer(404, 'not_found');
         }
         $session->remove('academia.curriculum_csrf');
-        return new JsonResponse(['id' => $id], 201, $headers);
+        return is_string($result) ? new JsonResponse(['id' => $result], 201, $headers)
+            : new JsonResponse(['id' => $id], 200, $headers);
     }
 }

@@ -143,6 +143,9 @@ final class StudentAccessHttpTest extends TestCase
                 ['POST', "/api/families/$f/curriculum/subject", ['courseId' => self::OWN, 'name' => 'Intrusa']],
                 ['POST', "/api/families/$f/curriculum/topic", ['subjectId' => $subject, 'name' => 'Intruso']],
                 ['POST', "/api/families/$f/curriculum/enrollment", ['subjectId' => $subject, 'studentId' => $s1]],
+                ['PATCH', "/api/families/$f/curriculum/subject/$subject", ['archived' => true]],
+                ['PATCH', "/api/families/$f/curriculum/subject/$subject", ['name' => 'Intrusa']],
+                ['DELETE', "/api/families/$f/curriculum/subject/$subject", null],
                 ['GET', "/api/families/$f/activities", null],
                 ['POST', "/api/families/$f/activities", ['subjectId' => $subject, 'studentId' => $s1,
                     'kind' => 'assignment', 'title' => 'Intrusa', 'dueDate' => '2027-03-19']],
@@ -338,7 +341,7 @@ final class StudentAccessHttpTest extends TestCase
         return ['HTTP_X_ACADEMIA_CSRF' => (string) self::decoded($this->http($jar, 'GET', $path))['token']];
     }
 
-    /** Row counts any guardian action would change; proves denials had no side effects. @return array<string,int> */
+    /** Row counts any guardian action would change; proves denials had no side effects. @return array<string,mixed> */
     private function guardianStateSnapshot(): array
     {
         $snapshot = ['family' => (int) $this->db->fetchOne('SELECT count(*) FROM family')];
@@ -351,6 +354,10 @@ final class StudentAccessHttpTest extends TestCase
         }
         $snapshot['completed'] = (int) $this->db->fetchOne(
             "SELECT count(*) FROM study_activity WHERE family_id IN (?, ?) AND status <> 'pending'", [self::F1, self::F2],
+        );
+        $snapshot['subjectNames'] = $this->db->fetchFirstColumn(
+            'SELECT name || (archived_at IS NULL)::text FROM study_subject WHERE family_id IN (?, ?) ORDER BY id',
+            [self::F1, self::F2],
         );
 
         return $snapshot;

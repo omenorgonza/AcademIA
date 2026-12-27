@@ -2,7 +2,7 @@ import React from 'react';
 import { TutorPanel } from './TutorPanel';
 import { WeeklyPlanPanel } from './WeeklyPlanPanel';
 import type { FamilyContext } from './families';
-import { getCurriculum, type Curriculum } from './curriculum';
+import { activeSubjects, activeTopics, getCurriculum, type Curriculum } from './curriculum';
 import { listDemoStudents, type DemoStudent } from './demo-students';
 import { addActivity, listActivities, setActivityStatus, type Activity } from './activities';
 
@@ -16,6 +16,7 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
   const [activities, setActivities] = React.useState<Activity[]>([]);
   const [subjectId, setSubjectId] = React.useState('');
   const [studentId, setStudentId] = React.useState('');
+  const [topicId, setTopicId] = React.useState('');
   const [kind, setKind] = React.useState<'assignment' | 'exam'>('assignment');
   const [title, setTitle] = React.useState('');
   const [dueDate, setDueDate] = React.useState('');
@@ -52,7 +53,7 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
     setError('');
     setNotice('');
     try {
-      await addActivity(familyId, { subjectId, studentId, kind, title: title.trim(), dueDate });
+      await addActivity(familyId, { subjectId, studentId, kind, title: title.trim(), dueDate, topicId: topicId || null });
       setActivities(await listActivities(familyId));
       setTitle('');
       setNotice('Actividad guardada correctamente.');
@@ -80,6 +81,11 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
   }
 
   const eligible = catalog.enrollments.filter(item => item.subjectId === subjectId);
+  // Past activities keep showing archived topics so their history stays readable.
+  const topicLabel = (id: string) => {
+    const topic = catalog.topics.find(item => item.id === id);
+    return topic ? `${topic.name}${topic.archived ? ' (archivado)' : ''}` : 'Tema';
+  };
   if (guardians.length === 0) return null;
 
   return <section aria-labelledby="activities-heading">
@@ -91,6 +97,7 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
       setFamilyId(selected);
       setSubjectId('');
       setStudentId('');
+      setTopicId('');
       void load(selected);
     }}>
       <option value="">Selecciona una familia</option>
@@ -102,10 +109,17 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
       <form onSubmit={event => { void create(event); }}>
         <label htmlFor="activity-subject">Asignatura</label>
         <select id="activity-subject" value={subjectId} required disabled={busy}
-          onChange={event => { setSubjectId(event.target.value); setStudentId(''); }}>
+          onChange={event => { setSubjectId(event.target.value); setStudentId(''); setTopicId(''); }}>
           <option value="">Selecciona una asignatura</option>
-          {catalog.subjects.map(subject =>
+          {activeSubjects(catalog).map(subject =>
             <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+        </select>
+        <label htmlFor="activity-topic">Tema (opcional)</label>
+        <select id="activity-topic" value={topicId} disabled={busy || !subjectId}
+          onChange={event => setTopicId(event.target.value)}>
+          <option value="">Sin tema concreto</option>
+          {activeTopics(catalog, subjectId).map(topic =>
+            <option key={topic.id} value={topic.id}>{topic.name}</option>)}
         </select>
         <label htmlFor="activity-student">Perfil ficticio inscrito</label>
         <select id="activity-student" value={studentId} required disabled={busy}
@@ -139,6 +153,7 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
             <span>{activity.kind === 'exam' ? 'Examen' : 'Deberes'} · {activity.dueDate}</span>
             <span>{catalog.subjects.find(item => item.id === activity.subjectId)?.name ?? 'Asignatura'}
               {' · '}{students.find(item => item.studentId === activity.studentId)?.alias ?? 'Demo'}</span>
+            {activity.topicId && <span>Tema: {topicLabel(activity.topicId)}</span>}
             <span>{activity.status === 'completed' ? 'Realizada' : 'Pendiente'}</span>
           </div>
           <button className="button secondary" type="button" disabled={busy}

@@ -96,6 +96,15 @@ api_curriculum_create:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     kind: 'course|subject|topic|enrollment'
 
+api_curriculum_entry:
+  path: /api/families/{familyId}/curriculum/{kind}/{id}
+  controller: AcademIA\Http\CurriculumController
+  methods: [PATCH, DELETE]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    kind: 'course|subject|topic'
+    id: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
 api_activity_csrf:
   path: /api/auth/activity-csrf
   controller: AcademIA\Http\ActivityCsrfController

@@ -4,13 +4,34 @@ declare(strict_types=1);
 
 namespace AcademIA\Infrastructure\Persistence;
 
+use AcademIA\Curriculum\CurriculumHasDependencies;
 use AcademIA\Curriculum\CurriculumRepository;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use DomainException;
 
 final readonly class DbalCurriculumRepository implements CurriculumRepository
 {
+    private const TABLES = ['course' => 'study_course', 'subject' => 'study_subject', 'topic' => 'study_topic'];
+
+    // An entry is usable for new work only if it and every ancestor are not archived.
+    private const ACTIVE_COURSE = 'SELECT 1 FROM study_course WHERE family_id=:family AND id=:id AND archived_at IS NULL';
+    private const ACTIVE_SUBJECT = 'SELECT 1 FROM study_subject s JOIN study_course c
+        ON c.family_id=s.family_id AND c.id=s.course_id
+        WHERE s.family_id=:family AND s.id=:id AND s.archived_at IS NULL AND c.archived_at IS NULL';
+
+    // Rows that would be lost or orphaned by a deletion; any match means 409.
+    private const DEPENDENCIES = [
+        'course' => ['SELECT 1 FROM study_subject WHERE family_id=:family AND course_id=:id LIMIT 1'],
+        'subject' => [
+            'SELECT 1 FROM study_topic WHERE family_id=:family AND subject_id=:id LIMIT 1',
+            'SELECT 1 FROM study_enrollment WHERE family_id=:family AND subject_id=:id LIMIT 1',
+            'SELECT 1 FROM study_activity WHERE family_id=:family AND subject_id=:id LIMIT 1',
+        ],
+        'topic' => ['SELECT 1 FROM study_activity WHERE family_id=:family AND topic_id=:id LIMIT 1'],
+    ];
+
     public function __construct(private Connection $db)
     {
     }
@@ -25,6 +46,13 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
         ) !== false;
     }
 
+    /** Same lock order as every guardian mutation: family row first, then membership check. */
+    private function locked(Connection $db, string $actorId, string $familyId): bool
+    {
+        return $db->fetchOne('SELECT id FROM family WHERE id=:family FOR UPDATE', ['family' => $familyId]) !== false
+            && $this->authorized($db, $actorId, $familyId);
+    }
+
     public function snapshot(string $actorId, string $familyId): ?array
     {
         if (!$this->authorized($this->db, $actorId, $familyId)) {
@@ -32,13 +60,20 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
         }
 
         $list = function (string $sql) use ($familyId): array {
-            return $this->db->fetchAllAssociative($sql, ['family' => $familyId]);
+            return array_map(
+                static fn (array $row): array => array_key_exists('archived', $row)
+                    ? ['archived' => (int) $row['archived'] === 1] + $row : $row,
+                $this->db->fetchAllAssociative($sql, ['family' => $familyId]),
+            );
         };
+        $archived = '(archived_at IS NOT NULL)::int AS archived';
 
         return [
-            'courses' => $list('SELECT id, name FROM study_course WHERE family_id=:family ORDER BY name, id'),
-            'subjects' => $list('SELECT id, course_id AS "courseId", name FROM study_subject WHERE family_id=:family ORDER BY name, id'),
-            'topics' => $list('SELECT id, subject_id AS "subjectId", name FROM study_topic WHERE family_id=:family ORDER BY name, id'),
+            'courses' => $list("SELECT id, name, $archived FROM study_course WHERE family_id=:family ORDER BY name, id"),
+            'subjects' => $list("SELECT id, course_id AS \"courseId\", name, $archived
+                FROM study_subject WHERE family_id=:family ORDER BY name, id"),
+            'topics' => $list("SELECT id, subject_id AS \"subjectId\", name, $archived
+                FROM study_topic WHERE family_id=:family ORDER BY name, id"),
             'enrollments' => $list('SELECT subject_id AS "subjectId", student_id AS "studentId"
                 FROM study_enrollment WHERE family_id=:family ORDER BY subject_id, student_id'),
         ];
@@ -47,16 +82,16 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
     public function create(string $actorId, string $familyId, string $kind, array $data): ?string
     {
         return $this->db->transactional(function (Connection $db) use ($actorId, $familyId, $kind, $data): ?string {
-            if ($db->fetchOne('SELECT id FROM family WHERE id=:family FOR UPDATE', ['family' => $familyId]) === false
-                || !$this->authorized($db, $actorId, $familyId)) {
+            if (!$this->locked($db, $actorId, $familyId)) {
                 return null;
             }
 
-            if ($kind === 'subject' && !$this->belongsTo($db, 'study_course', $data['courseId'], $familyId)) {
+            // Archived parents are no longer offered for new children (SPEC-026).
+            if ($kind === 'subject' && !$this->exists($db, self::ACTIVE_COURSE, $data['courseId'], $familyId)) {
                 return null;
             }
             if (in_array($kind, ['topic', 'enrollment'], true)
-                && !$this->belongsTo($db, 'study_subject', $data['subjectId'], $familyId)) {
+                && !$this->exists($db, self::ACTIVE_SUBJECT, $data['subjectId'], $familyId)) {
                 return null;
             }
 
@@ -99,22 +134,72 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
                     'subject_id' => $data['subjectId'], 'name' => $data['name'],
                 ],
             };
-            $table = match ($kind) {
-                'course' => 'study_course',
-                'subject' => 'study_subject',
-                'topic' => 'study_topic',
-            };
-            $db->insert($table, $row);
+            $db->insert(self::TABLES[$kind], $row);
 
             return $id;
         });
     }
 
-    private function belongsTo(Connection $db, string $table, string $id, string $familyId): bool
+    public function update(string $actorId, string $familyId, string $kind, string $id, array $change): ?bool
     {
-        return $db->fetchOne(
-            "SELECT 1 FROM $table WHERE family_id=:family AND id=:id",
-            ['family' => $familyId, 'id' => $id],
-        ) !== false;
+        $table = self::TABLES[$kind] ?? null;
+        if ($table === null) {
+            return null;
+        }
+
+        return $this->db->transactional(function (Connection $db) use ($actorId, $familyId, $table, $id, $change): ?bool {
+            if (!$this->locked($db, $actorId, $familyId)) {
+                return null;
+            }
+
+            // Archiving twice keeps the first timestamp; restoring clears it.
+            $set = match (true) {
+                array_key_exists('name', $change) => 'name=:name',
+                $change['archived'] => 'archived_at=COALESCE(archived_at, NOW())',
+                default => 'archived_at=NULL',
+            };
+            $params = ['family' => $familyId, 'id' => $id];
+            if (array_key_exists('name', $change)) {
+                $params['name'] = $change['name'];
+            }
+            $updated = $db->executeStatement("UPDATE $table SET $set WHERE family_id=:family AND id=:id", $params);
+
+            return $updated === 1 ? true : null;
+        });
+    }
+
+    public function delete(string $actorId, string $familyId, string $kind, string $id): ?bool
+    {
+        $table = self::TABLES[$kind] ?? null;
+        if ($table === null) {
+            return null;
+        }
+
+        return $this->db->transactional(function (Connection $db) use ($actorId, $familyId, $kind, $table, $id): ?bool {
+            if (!$this->locked($db, $actorId, $familyId)
+                || !$this->exists($db, "SELECT 1 FROM $table WHERE family_id=:family AND id=:id", $id, $familyId)) {
+                return null;
+            }
+            // Cascading FKs would silently drop activities: refuse while anything depends on it.
+            foreach (self::DEPENDENCIES[$kind] as $sql) {
+                if ($this->exists($db, $sql, $id, $familyId)) {
+                    throw new CurriculumHasDependencies('Curriculum entry still in use.');
+                }
+            }
+
+            try {
+                $db->executeStatement("DELETE FROM $table WHERE family_id=:family AND id=:id",
+                    ['family' => $familyId, 'id' => $id]);
+            } catch (ForeignKeyConstraintViolationException) {
+                throw new CurriculumHasDependencies('Curriculum entry still in use.');
+            }
+
+            return true;
+        });
+    }
+
+    private function exists(Connection $db, string $sql, string $id, string $familyId): bool
+    {
+        return $db->fetchOne($sql, ['family' => $familyId, 'id' => $id]) !== false;
     }
 }

@@ -30,7 +30,7 @@ final readonly class DbalActivityRepository implements ActivityRepository
         }
 
         return $this->db->fetchAllAssociative(
-            'SELECT a.id, a.subject_id AS "subjectId", a.student_id AS "studentId",
+            'SELECT a.id, a.subject_id AS "subjectId", a.student_id AS "studentId", a.topic_id AS "topicId",
                     a.kind, a.title, a.due_date::text AS "dueDate", a.status
              FROM study_activity a WHERE a.family_id=:family ORDER BY a.due_date, a.id',
             ['family' => $familyId],
@@ -45,10 +45,13 @@ final readonly class DbalActivityRepository implements ActivityRepository
                 return null;
             }
 
+            // New work only on active (non-archived) subjects, courses and topics (SPEC-026).
             $enrolled = $db->fetchOne(
                 'SELECT 1 FROM study_enrollment e
                  JOIN demo_student_registration d ON d.family_id=e.family_id
                       AND d.student_id=e.student_id
+                 JOIN study_subject s ON s.family_id=e.family_id AND s.id=e.subject_id AND s.archived_at IS NULL
+                 JOIN study_course c ON c.family_id=s.family_id AND c.id=s.course_id AND c.archived_at IS NULL
                  WHERE e.family_id=:family AND e.subject_id=:subject AND e.student_id=:student',
                 [
                     'family' => $familyId,
@@ -56,7 +59,12 @@ final readonly class DbalActivityRepository implements ActivityRepository
                     'student' => $payload['studentId'],
                 ],
             );
-            if ($enrolled === false) {
+            $topicId = $payload['topicId'] ?? null;
+            if ($enrolled === false || ($topicId !== null && $db->fetchOne(
+                'SELECT 1 FROM study_topic WHERE family_id=:family AND subject_id=:subject
+                 AND id=:topic AND archived_at IS NULL',
+                ['family' => $familyId, 'subject' => $payload['subjectId'], 'topic' => $topicId],
+            ) === false)) {
                 return null;
             }
 
@@ -70,7 +78,7 @@ final readonly class DbalActivityRepository implements ActivityRepository
             $db->insert('study_activity', [
                 'id' => $id, 'family_id' => $familyId,
                 'subject_id' => $payload['subjectId'], 'student_id' => $payload['studentId'],
-                'kind' => $payload['kind'], 'title' => $payload['title'],
+                'topic_id' => $topicId, 'kind' => $payload['kind'], 'title' => $payload['title'],
                 'due_date' => $payload['dueDate'], 'status' => 'pending',
             ]);
 
