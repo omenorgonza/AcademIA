@@ -135,6 +135,51 @@ final class ExerciseHttpTest extends TestCase
         self::assertSame(0, $this->rows('tutor_exercise_usage'));
     }
 
+    public function testRetiredOrArchivedValidationVoidsPendingExercises(): void
+    {
+        $guardian = $this->guardianJar('spec029-g1@example.invalid');
+        $this->validate($guardian, self::TOPIC, true);
+        $student = $this->studentJar($guardian, self::S1);
+        $id = $this->propose($student, self::TOPIC);
+
+        // Retiring and re-validating does not revive an exercise proposed under the old validation.
+        $this->validate($guardian, self::TOPIC, false);
+        $this->assertAnswerRejected($student, $id);
+        $this->validate($guardian, self::TOPIC, true);
+        $this->assertAnswerRejected($student, $id);
+
+        $fresh = $this->propose($student, self::TOPIC);
+        $this->patchTopic($guardian, ['archived' => true]);
+        $this->assertAnswerRejected($student, $fresh);
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM study_exercise WHERE answered_at IS NOT NULL
+            AND family_id = ?', [self::F1]));
+    }
+
+    public function testRenamingATopicRequiresValidatingItAgain(): void
+    {
+        $guardian = $this->guardianJar('spec029-g1@example.invalid');
+        $this->validate($guardian, self::TOPIC, true);
+        $student = $this->studentJar($guardian, self::S1);
+        $id = $this->propose($student, self::TOPIC);
+
+        // Same name (after trimming) keeps the validation; a new name clears it.
+        $this->patchTopic($guardian, ['name' => ' Fracciones ']);
+        self::assertSame([self::TOPIC], array_column(self::decoded($this->http($student, 'GET', '/api/student/exercises'))['topics'], 'id'));
+        $this->patchTopic($guardian, ['name' => 'Geometría']);
+        self::assertNull($this->db->fetchOne('SELECT validated_at FROM study_topic WHERE id = ?', [self::TOPIC]));
+        self::assertSame([], self::decoded($this->http($student, 'GET', '/api/student/exercises'))['topics']);
+        self::assertSame(404, $this->http($student, 'POST', '/api/student/exercises', ['topicId' => self::TOPIC],
+            $this->csrfHeader($student))->getStatusCode());
+        $this->assertAnswerRejected($student, $id);
+
+        // After validating the new content, the old Fracciones exercise still cannot be corrected.
+        $this->validate($guardian, self::TOPIC, true);
+        $this->assertAnswerRejected($student, $id);
+        $fresh = $this->propose($student, self::TOPIC);
+        self::assertSame(200, $this->http($student, 'POST', "/api/student/exercises/$fresh/answer", ['answer' => self::ANSWER],
+            $this->csrfHeader($student))->getStatusCode());
+    }
+
     public function testOnlyTheOwnStudentPractisesAndGuardiansCannotUseStudentRoutes(): void
     {
         $guardian = $this->guardianJar('spec029-g1@example.invalid');
@@ -236,10 +281,24 @@ final class ExerciseHttpTest extends TestCase
     /** @param array<string,string> $jar */
     private function validate(array &$jar, string $topic, bool $validated): void
     {
+        $this->patchTopic($jar, ['validated' => $validated], $topic);
+    }
+
+    /** @param array<string,string> $jar @param array<string,mixed> $change */
+    private function patchTopic(array &$jar, array $change, string $topic = self::TOPIC): void
+    {
         $token = (string) self::decoded($this->http($jar, 'GET', '/api/auth/curriculum-csrf'))['token'];
         $response = $this->http($jar, 'PATCH', '/api/families/' . self::F1 . "/curriculum/topic/$topic",
-            ['validated' => $validated], ['HTTP_X_ACADEMIA_CSRF' => $token]);
+            $change, ['HTTP_X_ACADEMIA_CSRF' => $token]);
         self::assertSame(200, $response->getStatusCode());
+    }
+
+    /** @param array<string,string> $jar */
+    private function assertAnswerRejected(array &$jar, string $id): void
+    {
+        self::assertSame(404, $this->http($jar, 'POST', "/api/student/exercises/$id/answer", ['answer' => self::ANSWER],
+            $this->csrfHeader($jar))->getStatusCode());
+        self::assertNull($this->db->fetchOne('SELECT answered_at FROM study_exercise WHERE id = ?', [$id]));
     }
 
     private function rows(string $table): int

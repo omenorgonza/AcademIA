@@ -18,6 +18,10 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
         JOIN study_enrollment e ON e.family_id = t.family_id AND e.subject_id = t.subject_id AND e.student_id = :student
         WHERE t.family_id = :family AND t.archived_at IS NULL AND t.validated_at IS NOT NULL';
 
+    // Pending, own, and proposed under the topic's current validation (retire/rename/archive voids it).
+    private const ANSWERABLE = 'x.family_id = :family AND x.student_id = :student AND x.id = :id AND x.answered_at IS NULL
+        AND EXISTS (SELECT 1 ' . self::PRACTICE . ' AND t.id = x.topic_id AND x.created_at >= t.validated_at)';
+
     public function __construct(private Connection $db, private AcademicFieldCipher $cipher)
     {
     }
@@ -71,9 +75,9 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
     {
         $context = $this->context($this->db, $studentUserId);
         $row = $context === null ? false : $this->db->fetchAssociative(
-            'SELECT t.name, x.prompt FROM study_exercise x
-             JOIN study_topic t ON t.family_id = x.family_id AND t.id = x.topic_id
-             WHERE x.family_id = :family AND x.student_id = :student AND x.id = :id AND x.answered_at IS NULL',
+            'SELECT tp.name, x.prompt FROM study_exercise x
+             JOIN study_topic tp ON tp.family_id = x.family_id AND tp.id = x.topic_id
+             WHERE ' . self::ANSWERABLE,
             $context + ['id' => $exerciseId],
         );
 
@@ -91,8 +95,8 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
             // Only ciphertext bound to family, student and field is persisted.
             $updated = $db->executeStatement(
-                'UPDATE study_exercise SET answer_ciphertext = :answer, feedback_ciphertext = :feedback, answered_at = NOW()
-                 WHERE family_id = :family AND student_id = :student AND id = :id AND answered_at IS NULL',
+                'UPDATE study_exercise x SET answer_ciphertext = :answer, feedback_ciphertext = :feedback, answered_at = NOW()
+                 WHERE ' . self::ANSWERABLE,
                 $context + [
                     'id' => $exerciseId,
                     'answer' => $this->cipher->encrypt($answer, $context['family'], $context['student'], 'exercise_answer'),

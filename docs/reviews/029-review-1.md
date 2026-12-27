@@ -26,6 +26,7 @@ Migración `Version202612270016.sql`; dominio `AcademIA\Exercises` (puerto `Exer
 8. **Colisiones con TestCase.** Auxiliares: `service`, `explodingProvider`, `stubProvider`, `http`, `guardianJar`, `studentJar`, `csrfHeader`, `decoded`, `propose`, `validate`, `rows`, `assertLimit`, `seedFixtures`, `removeFixtures`. No hay `name`, `run`, `count`, `getName` ni `setUp` sin `parent` problemático.
 9. **Regresión SPEC-028.** La lista de denegación del alumno incluye `PATCH … topic {validated}` y `GET …/demo-students/{s}/exercises`; la instantánea de filas incluye `study_exercise`.
 10. **Fallo de CI en el primer intento (`ExerciseHttpTest`).** (a) El listener de sesión de Symfony añade `max-age=0, must-revalidate` a las respuestas con sesión, así que la prueba exigía la cadena exacta `private, no-store`. Ahora comprueba las directivas `private` y `no-store` con `hasCacheControlDirective`; el controlador no cambia. (b) En la línea 140 se pasaba el resultado de `studentJar()` por referencia a `propose()` (aviso «Only variables should be passed by reference»); ahora se guarda antes en `$owner`.
+11. **Hallazgos de la revisión entre agentes (bloqueantes).** (a) `pendingExercise()`/`saveAnswer()` no volvían a comprobar el tema: tras retirar la validación o archivarlo se podía responder y recibir corrección. Ahora ambos usan la condición `ANSWERABLE` (mismo `PRACTICE` que al proponer y además `x.created_at >= t.validated_at`), también en el `UPDATE` con la familia bloqueada. (b) Renombrar un tema conservaba `validated_at`: ahora `DbalCurriculumRepository::update` lo borra si el nombre cambia (igual tras recortar espacios, se conserva). Como la nueva validación tiene fecha posterior, un ejercicio de «Fracciones» no se corrige contra «Geometría». Pruebas: `testRetiredOrArchivedValidationVoidsPendingExercises` y `testRenamingATopicRequiresValidatingItAgain`. Interfaz: al renombrar un tema validado se avisa de que hay que volver a validarlo.
 
 ## Privacidad de menores
 Solo perfiles `Demo N`; respuesta y corrección cifradas con contexto familia+alumno+campo; `no-store`; nada en logs; familia y alumno derivados de la cuenta; todo tras `ACADEMIA_ALLOW_SYNTHETIC_STUDENTS=yes`. Fixtures con `example.invalid`.
@@ -36,6 +37,7 @@ Solo perfiles `Demo N`; respuesta y corrección cifradas con contexto familia+al
 ## Riesgos residuales
 - La clave `synthetic_dev_only` es pública: en dev/test el cifrado solo demuestra el flujo. Antes de datos reales hay que provisionar claves y auditar.
 - Dos respuestas concurrentes al mismo ejercicio reservan presupuesto dos veces (solo una se guarda). Una carrera con la retirada de validación puede consumir una unidad de cuota sin crear ejercicio.
+- Si la validación se retira entre la comprobación previa y el `UPDATE` de la respuesta, se reserva un sobre de presupuesto y no se guarda nada (404); el fallo es cerrado.
 - El listado muestra los 50 ejercicios más recientes.
 - El tutor solo ve los ejercicios por API (sin vista React todavía).
 - Las reservas de presupuesto no se liquidan (el adaptador offline no gasta); un proveedor real necesitará el *ledger* de SPEC-022-C.

@@ -100,7 +100,8 @@ export function CurriculumPanel({ families, onCatalogChange }:
         void change(() => updateCurriculumEntry(familyId, kind, item.id, { validated }),
           validated ? 'Tema validado: el alumno ya puede practicarlo.' : 'Validación retirada.');
       }}
-      onRename={name => change(() => updateCurriculumEntry(familyId, kind, item.id, { name }), 'Nombre actualizado.')}
+      onRename={name => change(() => updateCurriculumEntry(familyId, kind, item.id, { name }),
+        kind === 'topic' && item.validated ? 'Nombre actualizado: vuelve a validar el tema.' : 'Nombre actualizado.')}
       onArchive={archived => { void change(() => updateCurriculumEntry(familyId, kind, item.id, { archived }),
         archived ? 'Archivado: ya no se ofrece para nuevas actividades.' : 'Elemento restaurado.'); }}
       onDelete={() => { void change(() => deleteCurriculumEntry(familyId, kind, item.id), 'Elemento eliminado.'); }}/>;

@@ -4,7 +4,8 @@
 Roadmap V1 #22. El alumno ficticio (sesión SPEC-028) practica **solo** temas impartidos y validados por su tutor y recibe *feedback* formativo que explica cada criterio. **Nunca hay nota automática.** Sigue siendo un piloto con perfiles `Demo N`, detrás de `ACADEMIA_ALLOW_SYNTHETIC_STUDENTS=yes` y `APP_ENV` dev/test.
 
 ## Modelo
-- `study_topic.validated_at TIMESTAMPTZ NULL`: el tutor marca el tema como «impartido y validado». Validar dos veces conserva la primera fecha; retirar la validación la borra.
+- `study_topic.validated_at TIMESTAMPTZ NULL`: el tutor marca el tema como «impartido y validado». Validar dos veces conserva la primera fecha; retirar la validación la borra. **Renombrar un tema** con otro nombre también la borra: es contenido nuevo y hay que volver a validarlo.
+- Un ejercicio pendiente solo se puede responder si el tema sigue siendo practicable (validado, activo hasta el curso, alumno inscrito) **y** el ejercicio se propuso con la validación vigente (`created_at >= validated_at`). Si se retira la validación, se archiva o se renombra el tema, los ejercicios pendientes se anulan aunque luego se vuelva a validar.
 - `study_exercise`: enunciado, pista y modelo en claro (vienen del catálogo y de plantillas fijas); **respuesta y corrección solo como cifrado autenticado** (`SodiumAcademicFieldCipher`, contexto familia + alumno + campo `exercise_answer` / `exercise_feedback`). FK compuesta al tema (misma familia y asignatura, `NO ACTION`) y a la inscripción (`CASCADE`). Una respuesta por ejercicio.
 - `tutor_exercise_usage`: cuota diaria por alumno (máx. 10 ejercicios nuevos/día UTC).
 - Presupuesto: cada propuesta y cada corrección reservan un sobre de 2048 tokens y 5 céntimos en `tutor_daily_budget` (tope familiar compartido con SPEC-022: 100 000 tokens y 1000 céntimos/día). Cuota y presupuesto se reservan en **una transacción** (fila `family` bloqueada primero); si uno falla, no se consume nada.
@@ -20,7 +21,7 @@ Roadmap V1 #22. El alumno ficticio (sesión SPEC-028) practica **solo** temas im
 - `POST /api/student/exercises/{id}/answer` `{"answer": "1–1000 caracteres"}` exacto → 200 `{id}`.
 - `GET /api/families/{f}/demo-students/{s}/exercises` → solo un tutor activo de esa familia y perfil demo.
 - Familia y alumno siempre se derivan de la cuenta en servidor. CSRF de alumno `academia.student_csrf` de un solo uso. Siempre `private, no-store`.
-- Códigos: 400 JSON/entrada inválidos; 403 sin CSRF o reutilizado; 404 tema no validado/archivado/ajeno/no inscrito, ejercicio ajeno o ya respondido, tutor en rutas de alumno o alumno en rutas de tutor; 415 sin JSON o cuerpo > 8 KiB; 429 `daily_quota_exceeded` / `budget_exhausted`.
+- Códigos: 400 JSON/entrada inválidos; 403 sin CSRF o reutilizado; 404 tema no validado/archivado/ajeno/no inscrito, ejercicio ajeno, ya respondido o anulado por un cambio en la validación del tema, tutor en rutas de alumno o alumno en rutas de tutor; 415 sin JSON o cuerpo > 8 KiB; 429 `daily_quota_exceeded` / `budget_exhausted`.
 - Un tema con ejercicios no se puede eliminar (409), solo archivar.
 
 ## Cifrado
@@ -32,7 +33,7 @@ Roadmap V1 #22. El alumno ficticio (sesión SPEC-028) practica **solo** temas im
 
 ## Pruebas
 - Unitarias: `ExerciseServiceTest` (puerto offline, entrada estricta, cuota, presupuesto, denegación, salida maliciosa), `ProvisionedAcademicCipherTest`, casos `validated` en `CurriculumServiceTest`.
-- HTTP + PostgreSQL: `ExerciseHttpTest` (flujo completo, cifrado en BD, temas no elegibles, alumno hermano, tutor ajeno, tutor en rutas de alumno, cuota y presupuesto con rollback, CSRF y JSON estricto, 409 al borrar tema usado). `StudentAccessHttpTest` añade las rutas nuevas de tutor a la denegación del alumno.
+- HTTP + PostgreSQL: `ExerciseHttpTest` (flujo completo, cifrado en BD, temas no elegibles, alumno hermano, tutor ajeno, tutor en rutas de alumno, cuota y presupuesto con rollback, CSRF y JSON estricto, 409 al borrar tema usado, respuesta pendiente rechazada tras retirar la validación, archivar o renombrar el tema). `StudentAccessHttpTest` añade las rutas nuevas de tutor a la denegación del alumno.
 - Node: `tests/exercises.test.mjs` y caso SPEC-029 en `tests/curriculum.test.mjs`.
 - Playwright: el tutor valida un tema en React; el alumno lo pide, responde y ve la corrección; un tema no validado no aparece y la API lo rechaza (404).
 

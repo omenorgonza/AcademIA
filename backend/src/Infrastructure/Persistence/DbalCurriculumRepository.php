@@ -156,13 +156,16 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
             return null;
         }
 
-        return $this->db->transactional(function (Connection $db) use ($actorId, $familyId, $table, $id, $change): ?bool {
+        return $this->db->transactional(function (Connection $db) use ($actorId, $familyId, $kind, $table, $id, $change): ?bool {
             if (!$this->locked($db, $actorId, $familyId)) {
                 return null;
             }
 
             // Archiving or validating twice keeps the first timestamp; undoing clears it.
+            // A renamed topic is new content: it needs validating again (SPEC-029).
             $set = match (true) {
+                array_key_exists('name', $change) && $kind === 'topic'
+                    => 'validated_at=CASE WHEN name=:name THEN validated_at END, name=:name',
                 array_key_exists('name', $change) => 'name=:name',
                 array_key_exists('validated', $change) => $change['validated']
                     ? 'validated_at=COALESCE(validated_at, NOW())' : 'validated_at=NULL',
