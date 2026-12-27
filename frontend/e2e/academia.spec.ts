@@ -552,3 +552,68 @@ test('SPEC-026: guardian edits and archives a topic; selector hides it and the o
     data: { subjectId: subject.id, studentId, kind: 'exam', title: `Nuevo ${n}`, dueDate: '2099-12-30', topicId: topic.id },
   })).status()).toBe(404);
 });
+
+test('SPEC-029: student practises a validated topic and sees formative feedback; unvalidated is refused', async ({ page, browser }) => {
+  const n = 200 + Math.floor(Math.random() * 700);
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  async function post(csrfPath: string, path: string, data?: Record<string, unknown>) {
+    const token = (await (await page.request.get(csrfPath)).json()).token;
+    const response = await page.request.post(path, { headers: { 'X-Academia-CSRF': token }, data });
+    expect(response.status()).toBe(201);
+    return response.json();
+  }
+  const catalog = `/api/families/${FAMILY_A}/curriculum`;
+  const { studentId } = await post('/api/auth/demo-student-csrf', `/api/families/${FAMILY_A}/demo-students`,
+    { alias: `Demo ${n}`, acknowledged: true });
+  const course = await post('/api/auth/curriculum-csrf', `${catalog}/course`, { name: `Curso SPEC29 ${n}` });
+  const subject = await post('/api/auth/curriculum-csrf', `${catalog}/subject`, { courseId: course.id, name: `Mates ${n}` });
+  await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Proporciones ${n}` });
+  const pending = await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Pendiente ${n}` });
+  await post('/api/auth/curriculum-csrf', `${catalog}/enrollment`, { subjectId: subject.id, studentId });
+
+  // The guardian marks one topic as taught and validated through React.
+  await page.getByLabel('Familia del catálogo').selectOption(FAMILY_A);
+  const view = page.getByRole('region', { name: 'Cursos y temarios guardados' });
+  await view.getByRole('button', { name: `Validar tema Proporciones ${n}`, exact: true }).click();
+  await expect(view.getByText(`Proporciones ${n} (validado)`, { exact: true })).toBeVisible();
+  const { code } = await post('/api/auth/student-access-csrf', `/api/families/${FAMILY_A}/demo-students/${studentId}/access`);
+
+  const studentContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' });
+  try {
+    const student = await studentContext.newPage();
+    await student.goto('/');
+    await student.getByLabel('Código de acceso del alumno').fill(code);
+    await student.getByRole('button', { name: 'Entrar como alumno' }).click();
+    await expect(student.getByRole('heading', { name: `Hola, Demo ${n}` })).toBeVisible();
+
+    const practice = student.getByRole('region', { name: 'Practicar' });
+    const topics = practice.getByLabel('Tema para practicar');
+    await expect(topics.locator('option', { hasText: `Pendiente ${n}` })).toHaveCount(0);
+    await topics.selectOption({ label: `Mates ${n} · Proporciones ${n}` });
+    await practice.getByRole('button', { name: 'Pedir ejercicio' }).click();
+
+    const exercise = practice.getByRole('article', { name: `Ejercicio de Proporciones ${n}` });
+    await expect(exercise.getByText(`«Proporciones ${n}»`)).toBeVisible();
+    await exercise.getByLabel('Tu respuesta').fill(
+      'Una proporción compara dos cantidades que cambian a la vez. Por ejemplo, 2 lápices cuestan 4 euros y 4 lápices cuestan 8.');
+    await exercise.getByRole('button', { name: 'Enviar respuesta' }).click();
+    await expect(exercise.getByText('Corrección formativa')).toBeVisible();
+    await expect(exercise.getByRole('list', { name: 'Criterios de la corrección' }).getByRole('listitem')).toHaveCount(3);
+    await expect(exercise.getByRole('button', { name: 'Enviar respuesta' })).toHaveCount(0);
+
+    // A topic that is not validated is refused by the API even with a valid student CSRF token.
+    const token = (await (await student.request.get('/api/auth/student-csrf')).json()).token;
+    expect((await student.request.post('/api/student/exercises', {
+      headers: { 'X-Academia-CSRF': token }, data: { topicId: pending.id },
+    })).status()).toBe(404);
+    expect((await student.request.get(`/api/families/${FAMILY_A}/demo-students/${studentId}/exercises`)).status()).toBe(404);
+
+    // The guardian of the family reads the answer and its feedback.
+    const seen = await (await page.request.get(`/api/families/${FAMILY_A}/demo-students/${studentId}/exercises`)).json();
+    expect(seen.exercises[0].status).toBe('answered');
+    expect(seen.exercises[0].feedback.criteria).toHaveLength(3);
+  } finally {
+    await studentContext.close();
+  }
+});

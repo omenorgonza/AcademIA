@@ -182,6 +182,30 @@ api_student_plan:
   methods: [GET]
   defaults: { view: plan }
 
+# SPEC-029: formative exercises on taught and validated topics.
+api_student_exercises:
+  path: /api/student/exercises
+  controller: AcademIA\Http\ExerciseController
+  methods: [GET, POST]
+  defaults: { view: student }
+
+api_student_exercise_answer:
+  path: /api/student/exercises/{exerciseId}/answer
+  controller: AcademIA\Http\ExerciseController
+  methods: [POST]
+  defaults: { view: answer }
+  requirements:
+    exerciseId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_guardian_exercises:
+  path: /api/families/{familyId}/demo-students/{studentId}/exercises
+  controller: AcademIA\Http\ExerciseController
+  methods: [GET]
+  defaults: { view: guardian }
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
 api_student_activity:
   path: /api/student/activities/{activityId}
   controller: AcademIA\Http\StudentSessionController

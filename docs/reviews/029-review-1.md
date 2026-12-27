@@ -1,0 +1,42 @@
+# SPEC-029 — Revisión 1 (agente desarrollador)
+
+Fecha: 2026-12-27. Rama `agente/claude/issue-52`. Autor: Claude.
+
+## Alcance revisado
+Migración `Version202612270016.sql`; dominio `AcademIA\Exercises` (puerto `ExerciseProvider`, adaptador `OfflineExerciseProvider`, `ExerciseService`, `ExerciseRepository`, `ExerciseAllowance`); `DbalExerciseRepository`, `DbalExerciseAllowance`; `ProvisionedAcademicCipher`; `ExerciseController` y rutas; validación de temas en `CurriculumService`/`DbalCurriculumRepository`; React (`exercises.ts`, `StudentExercises.tsx`, `StudentHome.tsx`, `curriculum.ts`, `CurriculumEntry.tsx`, `CurriculumPanel.tsx`); pruebas PHPUnit, node y Playwright.
+
+## Requisitos frente a criterios de aceptación
+| Criterio | Cobertura |
+|---|---|
+| Puerto | `ExerciseServiceTest`: adaptador offline sustituible, salida estricta (sin `score`/`grade`, campos extra, control, longitudes, modelo). |
+| Entrada estricta | Data providers de petición y respuesta; `ExerciseHttpTest::testMutationsNeedSingleUseCsrfAndStrictJson`. |
+| Cuota y presupuesto | Unitarias (el proveedor no se llama) y HTTP con PostgreSQL: 429 `daily_quota_exceeded`, 429 `budget_exhausted` y *rollback* de la cuota cuando falla el presupuesto; también en la corrección. |
+| Autorización (solo el alumno o su tutor) | Hermano, tutor ajeno, tutor en rutas de alumno, alumno en ruta de tutor, perfil de otra familia: 404 sin efectos. |
+| Respuesta cifrada en BD | `answer_ciphertext`/`feedback_ciphertext` empiezan por `ac1:` y no contienen el texto; `ProvisionedAcademicCipherTest`. |
+| Playwright | El tutor valida el tema en React; el alumno pide, responde y ve la corrección; el tema pendiente no aparece y la API devuelve 404. |
+
+## Hallazgos y correcciones durante el desarrollo
+1. **No había «tema validado» en BD.** `TeachingStatus` solo existía en el dominio. Se añade `study_topic.validated_at`, que el tutor gestiona con `PATCH {validated}` (solo temas; un cambio por petición, como en SPEC-026).
+2. **Cifrado sin provisión en CI.** `AcademicFieldCipher` no estaba cableado y la CI no define claves (no podemos tocar `checks.yml`). `ProvisionedAcademicCipher` es perezoso (las rutas que no cifran no fallan), prioriza las claves configuradas y, solo en dev/test con el piloto sintético, usa una clave pública marcada `synthetic_dev_only`. Fuera de ese caso falla cerrado (probado).
+3. **Borrado silencioso.** Con `CASCADE` al tema, borrar un tema eliminaría ejercicios. FK `NO ACTION` y nueva dependencia en `DbalCurriculumRepository` → 409 (probado en HTTP).
+4. **TOCTOU de elegibilidad.** Se comprueba antes de gastar cuota y se vuelve a comprobar en el `INSERT … SELECT` dentro de la transacción con la fila `family` bloqueada.
+5. **Tipos de PostgreSQL.** En `INSERT … SELECT`, un parámetro sin tipo se resuelve como `text` y no entraría en `uuid`. Se añade `CAST(:id AS uuid)`.
+6. **Cuota y presupuesto atómicos.** Ambos en una transacción: si el presupuesto falla se revierte la unidad de cuota (probado).
+7. **Fugas en la corrección.** Las explicaciones son textos fijos con recuentos; nunca repiten la respuesta del alumno (probado). El cliente rechaza filas con campos inesperados.
+8. **Colisiones con TestCase.** Auxiliares: `service`, `explodingProvider`, `stubProvider`, `http`, `guardianJar`, `studentJar`, `csrfHeader`, `decoded`, `propose`, `validate`, `rows`, `assertLimit`, `seedFixtures`, `removeFixtures`. No hay `name`, `run`, `count`, `getName` ni `setUp` sin `parent` problemático.
+9. **Regresión SPEC-028.** La lista de denegación del alumno incluye `PATCH … topic {validated}` y `GET …/demo-students/{s}/exercises`; la instantánea de filas incluye `study_exercise`.
+
+## Privacidad de menores
+Solo perfiles `Demo N`; respuesta y corrección cifradas con contexto familia+alumno+campo; `no-store`; nada en logs; familia y alumno derivados de la cuenta; todo tras `ACADEMIA_ALLOW_SYNTHETIC_STUDENTS=yes`. Fixtures con `example.invalid`.
+
+## Evidencia de pruebas
+**No se ha ejecutado ninguna prueba en este entorno**: no hay PHP, PostgreSQL, Docker ni `node_modules`, y la ejecución de `node --test` necesitaba una aprobación que no estaba disponible. La revisión es estática (lectura del diff, comprobación de firmas, tipos, SQL y nombres). La evidencia válida debe ser `checks` sobre el HEAD de la PR o `bash scripts/verify-local.sh`.
+
+## Riesgos residuales
+- La clave `synthetic_dev_only` es pública: en dev/test el cifrado solo demuestra el flujo. Antes de datos reales hay que provisionar claves y auditar.
+- Dos respuestas concurrentes al mismo ejercicio reservan presupuesto dos veces (solo una se guarda). Una carrera con la retirada de validación puede consumir una unidad de cuota sin crear ejercicio.
+- El listado muestra los 50 ejercicios más recientes.
+- El tutor solo ve los ejercicios por API (sin vista React todavía).
+- Las reservas de presupuesto no se liquidan (el adaptador offline no gasta); un proveedor real necesitará el *ledger* de SPEC-022-C.
+
+Pendiente: revisión 2 por otro agente y `checks` en verde.

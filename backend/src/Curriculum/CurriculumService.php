@@ -48,7 +48,7 @@ final readonly class CurriculumService
         return $this->repository->create($actorId, $familyId, $kind, $input);
     }
 
-    /** Exactly one change per request: {"name":"..."} or {"archived":true|false}. @param array<string,mixed> $input */
+    /** Exactly one change: {"name"}, {"archived"} or, for topics only, {"validated"} (SPEC-029). @param array<string,mixed> $input */
     public function update(string $actorId, string $familyId, string $kind, string $id, array $input): ?bool
     {
         self::target($kind, $id);
@@ -56,6 +56,8 @@ final readonly class CurriculumService
             $change = ['name' => self::title($input['name'])];
         } elseif (array_keys($input) === ['archived'] && is_bool($input['archived'])) {
             $change = ['archived' => $input['archived']];
+        } elseif ($kind === 'topic' && array_keys($input) === ['validated'] && is_bool($input['validated'])) {
+            $change = ['validated' => $input['validated']];
         } else {
             throw new InvalidArgumentException('Unexpected curriculum change.');
         }

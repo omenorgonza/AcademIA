@@ -93,3 +93,23 @@ test('SPEC-026: rename, archive and delete send one change with CSRF and map 409
   await assert.rejects(api.deleteCurriculumEntry(family, 'enrollment', id), /inválida/);
   await assert.rejects(api.updateCurriculumEntry(family, 'topic', 'bad', { archived: true }), /inválida/);
 });
+
+test('SPEC-029: validated flag defaults to false and is only sent for topics', async () => {
+  const calls = [];
+  const api = client(async (path, options) => {
+    calls.push([path, options]);
+    if (path.endsWith('csrf')) return respond(200, { token });
+    return path.endsWith('/curriculum') ? respond(200, { courses: [], subjects: [], enrollments: [],
+      topics: [{ id, subjectId: id, name: 'Fracciones', validated: true }, { id: family, subjectId: id, name: 'Decimales' }] })
+      : respond(200, {});
+  });
+  const catalog = await api.getCurriculum(family);
+  assert.equal(catalog.topics[0].validated, true);
+  assert.equal(catalog.topics[1].validated, false);
+  await api.updateCurriculumEntry(family, 'topic', id, { validated: true });
+  assert.deepEqual(JSON.parse(calls[2][1].body), { validated: true });
+  await assert.rejects(api.updateCurriculumEntry(family, 'subject', id, { validated: true }), /inválida/);
+  const forged = client(async () => respond(200, { courses: [], subjects: [], enrollments: [],
+    topics: [{ id, subjectId: id, name: 'Fracciones', validated: 'yes' }] }));
+  await assert.rejects(forged.getCurriculum(family), /inválida/);
+});

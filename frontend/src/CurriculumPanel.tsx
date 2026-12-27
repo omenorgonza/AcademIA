@@ -94,8 +94,12 @@ export function CurriculumPanel({ families, onCatalogChange }:
     }
   }
 
-  const entry = (kind: EditableKind, item: { id: string; name: string; archived: boolean }) =>
-    <CurriculumEntry kind={kind} name={item.name} archived={item.archived} busy={busy}
+  const entry = (kind: EditableKind, item: { id: string; name: string; archived: boolean; validated?: boolean }) =>
+    <CurriculumEntry kind={kind} name={item.name} archived={item.archived} busy={busy} validated={item.validated}
+      onValidate={kind !== 'topic' ? undefined : validated => {
+        void change(() => updateCurriculumEntry(familyId, kind, item.id, { validated }),
+          validated ? 'Tema validado: el alumno ya puede practicarlo.' : 'Validación retirada.');
+      }}
       onRename={name => change(() => updateCurriculumEntry(familyId, kind, item.id, { name }), 'Nombre actualizado.')}
       onArchive={archived => { void change(() => updateCurriculumEntry(familyId, kind, item.id, { archived }),
         archived ? 'Archivado: ya no se ofrece para nuevas actividades.' : 'Elemento restaurado.'); }}

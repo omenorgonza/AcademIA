@@ -29,7 +29,10 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
             'SELECT 1 FROM study_enrollment WHERE family_id=:family AND subject_id=:id LIMIT 1',
             'SELECT 1 FROM study_activity WHERE family_id=:family AND subject_id=:id LIMIT 1',
         ],
-        'topic' => ['SELECT 1 FROM study_activity WHERE family_id=:family AND topic_id=:id LIMIT 1'],
+        'topic' => [
+            'SELECT 1 FROM study_activity WHERE family_id=:family AND topic_id=:id LIMIT 1',
+            'SELECT 1 FROM study_exercise WHERE family_id=:family AND topic_id=:id LIMIT 1',
+        ],
     ];
 
     public function __construct(private Connection $db)
@@ -61,8 +64,14 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
 
         $list = function (string $sql) use ($familyId): array {
             return array_map(
-                static fn (array $row): array => array_key_exists('archived', $row)
-                    ? ['archived' => (int) $row['archived'] === 1] + $row : $row,
+                static function (array $row): array {
+                    foreach (['archived', 'validated'] as $flag) {
+                        if (array_key_exists($flag, $row)) {
+                            $row[$flag] = (int) $row[$flag] === 1;
+                        }
+                    }
+                    return $row;
+                },
                 $this->db->fetchAllAssociative($sql, ['family' => $familyId]),
             );
         };
@@ -72,8 +81,8 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
             'courses' => $list("SELECT id, name, $archived FROM study_course WHERE family_id=:family ORDER BY name, id"),
             'subjects' => $list("SELECT id, course_id AS \"courseId\", name, $archived
                 FROM study_subject WHERE family_id=:family ORDER BY name, id"),
-            'topics' => $list("SELECT id, subject_id AS \"subjectId\", name, $archived
-                FROM study_topic WHERE family_id=:family ORDER BY name, id"),
+            'topics' => $list("SELECT id, subject_id AS \"subjectId\", name, $archived,
+                (validated_at IS NOT NULL)::int AS validated FROM study_topic WHERE family_id=:family ORDER BY name, id"),
             'enrollments' => $list('SELECT subject_id AS "subjectId", student_id AS "studentId"
                 FROM study_enrollment WHERE family_id=:family ORDER BY subject_id, student_id'),
         ];
@@ -152,9 +161,11 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
                 return null;
             }
 
-            // Archiving twice keeps the first timestamp; restoring clears it.
+            // Archiving or validating twice keeps the first timestamp; undoing clears it.
             $set = match (true) {
                 array_key_exists('name', $change) => 'name=:name',
+                array_key_exists('validated', $change) => $change['validated']
+                    ? 'validated_at=COALESCE(validated_at, NOW())' : 'validated_at=NULL',
                 $change['archived'] => 'archived_at=COALESCE(archived_at, NOW())',
                 default => 'archived_at=NULL',
             };

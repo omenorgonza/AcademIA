@@ -87,11 +87,13 @@ final class CurriculumServiceTest extends TestCase
         self::assertTrue($service->update('actor', self::ID, 'topic', self::ID, ['name' => '  Fracciones II ']));
         self::assertTrue($service->update('actor', self::ID, 'subject', self::ID, ['archived' => true]));
         self::assertTrue($service->update('actor', self::ID, 'course', self::ID, ['archived' => false]));
+        self::assertTrue($service->update('actor', self::ID, 'topic', self::ID, ['validated' => true]));
         self::assertTrue($service->delete('actor', self::ID, 'topic', self::ID));
         self::assertSame([
             ['update', 'topic', self::ID, ['name' => 'Fracciones II']],
             ['update', 'subject', self::ID, ['archived' => true]],
             ['update', 'course', self::ID, ['archived' => false]],
+            ['update', 'topic', self::ID, ['validated' => true]],
             ['delete', 'topic', self::ID],
         ], $calls);
     }
@@ -158,5 +160,8 @@ final class CurriculumServiceTest extends TestCase
         yield 'mass assignment' => ['topic', self::ID, ['name' => 'Ok', 'familyId' => self::ID]];
         yield 'enrollment kind' => ['enrollment', self::ID, ['archived' => true]];
         yield 'bad id' => ['topic', 'not-a-uuid', ['archived' => true]];
+        yield 'validated subject' => ['subject', self::ID, ['validated' => true]];
+        yield 'validated as string' => ['topic', self::ID, ['validated' => 'yes']];
+        yield 'validated plus archived' => ['topic', self::ID, ['validated' => true, 'archived' => false]];
     }
 }
