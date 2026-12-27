@@ -35,6 +35,11 @@ Migración `Version202612270015.sql`; dominio `CurriculumService`, `CurriculumRe
 - `frontend/tests/curriculum.test.mjs` y `activities.test.mjs`: contratos nuevos.
 - `frontend/e2e/academia.spec.ts`: el flujo del criterio de aceptación.
 
+## Corrección tras la revisión entre agentes
+- **Bloqueante:** `ActivityPanel` tenía su propia copia del catálogo, que se quedaba desactualizada al archivar desde `CurriculumPanel`, así que seguía ofreciendo el tema archivado.
+- **Corrección:** `CurriculumPanel` llama a `onCatalogChange` después de cada mutación correcta; `main.tsx` incrementa `catalogVersion` y `ActivityPanel` recarga el catálogo de la familia abierta. Las selecciones de asignatura o tema que ya no están activas se vacían, y se descartan las respuestas de una familia que ya no está seleccionada.
+- **Playwright:** ahora se abre Actividades con el tema seleccionado *antes* de archivarlo y se comprueba, sin volver a elegir la familia, que el tema desaparece y la selección vuelve a «Sin tema concreto».
+
 ## Evidencia de ejecución
 **No hay.** Este entorno no tiene PHP, Docker ni `node_modules`, y la tarea prohíbe comandos de red, así que no he podido ejecutar `php -l`, PHPUnit, `npm run build`, `npm test`, Playwright ni `bash scripts/verify-local.sh`. No afirmo que ninguna prueba pase. La evidencia válida será la ejecución de `checks` (backend, frontend, e2e) sobre el HEAD de la PR o `bash scripts/verify-local.sh` con el commit y la salida registrados.
 

@@ -145,6 +145,7 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
   const [familiesLoading, setFamiliesLoading] = React.useState(true);
   const [familiesError, setFamiliesError] = React.useState('');
   const [refresh, setRefresh] = React.useState(0);
+  const [catalogVersion, setCatalogVersion] = React.useState(0);
   const [newFamilyAlias, setNewFamilyAlias] = React.useState('');
   const [creatingFamily, setCreatingFamily] = React.useState(false);
   const [creationError, setCreationError] = React.useState('');
@@ -422,8 +423,9 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
               {demoStatus && <p role="status">{demoStatus}</p>}
             </>}
           </section>}
-        {!familiesLoading && !familiesError && <CurriculumPanel families={families}/>}
-        {!familiesLoading && !familiesError && <ActivityPanel families={families}/> }
+        {!familiesLoading && !familiesError && <CurriculumPanel families={families}
+          onCatalogChange={() => setCatalogVersion(version => version + 1)}/>}
+        {!familiesLoading && !familiesError && <ActivityPanel families={families} catalogVersion={catalogVersion}/>}
         <div className="notice">Los roles provienen de la membresía almacenada en el servidor. No se muestran datos personales de menores.</div>
         {error && <p role="alert" className="error-message">{error}</p>}
       </section>

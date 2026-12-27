@@ -513,6 +513,12 @@ test('SPEC-026: guardian edits and archives a topic; selector hides it and the o
   await post('/api/auth/activity-csrf', `/api/families/${FAMILY_A}/activities`,
     { subjectId: subject.id, studentId, kind: 'assignment', title, dueDate: '2099-12-30', topicId: topic.id });
 
+  // Open Actividades first with the topic selected, so the panel holds a catalog copy.
+  await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
+  await page.getByLabel('Asignatura', { exact: true }).selectOption({ label: `Lengua SPEC26 ${n}` });
+  const topics = page.getByLabel('Tema (opcional)', { exact: true });
+  await topics.selectOption({ label: `Tema ${n}` });
+
   // Edit and archive the topic through React.
   await page.getByLabel('Familia del catálogo').selectOption(FAMILY_A);
   const view = page.getByRole('region', { name: 'Cursos y temarios guardados' });
@@ -529,10 +535,9 @@ test('SPEC-026: guardian edits and archives a topic; selector hides it and the o
     .getByRole('alert')).toContainText('No se puede eliminar');
   await expect(view.getByText(`Tema editado ${n} (archivado)`, { exact: true })).toBeVisible();
 
-  // The activity selector no longer offers the archived topic, but the old activity is intact.
-  await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
-  await page.getByLabel('Asignatura', { exact: true }).selectOption({ label: `Lengua SPEC26 ${n}` });
-  const topics = page.getByLabel('Tema (opcional)', { exact: true });
+  // Without reselecting the family, the selector drops the archived topic and clears the choice.
+  await expect(page.getByLabel('Asignatura', { exact: true })).toHaveValue(subject.id);
+  await expect(topics).toHaveValue('');
   await expect(topics.locator('option', { hasText: `Tema libre ${n}` })).toHaveCount(1);
   await expect(topics.locator('option', { hasText: `Tema editado ${n}` })).toHaveCount(0);
   const saved = page.getByRole('region', { name: 'Actividades guardadas' }).getByRole('article').filter({ hasText: title });

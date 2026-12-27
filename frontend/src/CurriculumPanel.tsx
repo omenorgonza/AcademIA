@@ -9,7 +9,8 @@ import {
 
 const empty: Curriculum = { courses: [], subjects: [], topics: [], enrollments: [] };
 
-export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
+export function CurriculumPanel({ families, onCatalogChange }:
+  { families: FamilyContext[]; onCatalogChange?: () => void }) {
   const guardians = families.filter(family => family.role === 'guardian');
   const [familyId, setFamilyId] = React.useState('');
   const [catalog, setCatalog] = React.useState<Curriculum>(empty);
@@ -55,6 +56,7 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
     setNotice('');
     try {
       await createCurriculumEntry(familyId, kind, payload);
+      onCatalogChange?.();
       const result = await getCurriculum(familyId);
       setCatalog(result);
       setNotice(kind === 'enrollment' ? 'Asignatura vinculada al perfil ficticio.'
@@ -77,6 +79,7 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
     setNotice('');
     try {
       await action();
+      onCatalogChange?.();
       const result = await getCurriculum(familyId);
       setCatalog(result);
       if (!result.courses.some(course => course.id === courseId && !course.archived)) setCourseId('');

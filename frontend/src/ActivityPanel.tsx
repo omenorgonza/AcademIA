@@ -8,9 +8,12 @@ import { addActivity, listActivities, setActivityStatus, type Activity } from '.
 
 const empty: Curriculum = { courses: [], subjects: [], topics: [], enrollments: [] };
 
-export function ActivityPanel({ families }: { families: FamilyContext[] }) {
+export function ActivityPanel({ families, catalogVersion = 0 }:
+  { families: FamilyContext[]; catalogVersion?: number }) {
   const guardians = families.filter(family => family.role === 'guardian');
   const [familyId, setFamilyId] = React.useState('');
+  const familyRef = React.useRef('');
+  familyRef.current = familyId;
   const [catalog, setCatalog] = React.useState<Curriculum>(empty);
   const [students, setStudents] = React.useState<DemoStudent[]>([]);
   const [activities, setActivities] = React.useState<Activity[]>([]);
@@ -24,6 +27,8 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
   const [loaded, setLoaded] = React.useState(false);
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
+  const selectionRef = React.useRef({ subject: '', topic: '' });
+  selectionRef.current = { subject: subjectId, topic: topicId };
 
   async function load(family: string) {
     setLoaded(false);
@@ -45,6 +50,24 @@ export function ActivityPanel({ families }: { families: FamilyContext[] }) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron cargar las actividades.');
     }
   }
+
+  // CurriculumPanel edited the catalog: reload it and drop selections that are no longer active.
+  React.useEffect(() => {
+    const requested = familyRef.current;
+    if (!catalogVersion || !requested) return;
+    getCurriculum(requested).then(result => {
+      if (familyRef.current !== requested) return;
+      setCatalog(result);
+      const { subject, topic } = selectionRef.current;
+      if (!activeSubjects(result).some(item => item.id === subject)) {
+        setSubjectId('');
+        setStudentId('');
+        setTopicId('');
+      } else if (!activeTopics(result, subject).some(item => item.id === topic)) setTopicId('');
+    }).catch(() => {
+      if (familyRef.current === requested) setError('No se pudo actualizar el catálogo de actividades.');
+    });
+  }, [catalogVersion]);
 
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
