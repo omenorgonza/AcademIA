@@ -113,24 +113,53 @@ final class StudentAccessHttpTest extends TestCase
     {
         $guardian = $this->guardianJar('spec028-g1@example.invalid');
         $student = $this->studentJar($this->issueCode($guardian, self::F1, self::S1));
-        $family = self::F1;
+        $before = $this->guardianStateSnapshot();
+        // A forged header proves denial does not depend on a missing CSRF token.
+        $forged = ['HTTP_X_ACADEMIA_CSRF' => str_repeat('c', 64)];
+        $subject = '00000000-0000-4000-8028-000000000051';
+        $s1 = self::S1;
 
-        foreach ([
-            ['GET', '/api/auth/families'],
-            ['GET', "/api/families/$family/activities"],
-            ['GET', "/api/families/$family/demo-students"],
-            ['GET', "/api/families/$family/curriculum"],
-            ['GET', "/api/families/$family/weekly-plan?studentId=" . self::S1 . '&weekStart=2027-03-15&dailyMinutes=60'],
-            ['GET', '/api/auth/activity-csrf'],
-            ['GET', '/api/auth/student-access-csrf'],
-            ['POST', "/api/families/$family/demo-students/" . self::S2 . '/access'],
-            ['DELETE', "/api/families/$family/demo-students/" . self::S1 . '/access'],
-            ['PATCH', "/api/families/$family/activities/" . self::SIBLING],
-            ['POST', '/api/families'],
-            ['POST', '/api/guardian-invitations/accept'],
-        ] as [$method, $path]) {
-            self::assertSame(404, $this->http($student, $method, $path, [])->getStatusCode(), "$method $path");
+        // Every guardian route in config/routes.yaml, for the own family and a foreign one.
+        foreach ([self::F1, self::F2] as $f) {
+            foreach ([
+                ['GET', '/api/auth/families', null],
+                ['GET', '/api/auth/family-creation-token', null],
+                ['GET', '/api/auth/guardian-invitation-token', null],
+                ['GET', '/api/auth/demo-student-csrf', null],
+                ['GET', '/api/auth/curriculum-csrf', null],
+                ['GET', '/api/auth/activity-csrf', null],
+                ['GET', '/api/auth/tutor-csrf', null],
+                ['GET', '/api/auth/student-access-csrf', null],
+                ['POST', '/api/auth/student-access', ['code' => 'ABCD-EFGH-JKMN-PQ23']],
+                ['POST', '/api/families', ['displayName' => 'Intrusa']],
+                ['POST', '/api/guardian-invitations/accept', ['token' => str_repeat('d', 64)]],
+                ['GET', "/api/families/$f/resources/" . self::OWN . '/access', null],
+                ['POST', "/api/families/$f/guardian-invitations", ['email' => 'spec028-x@example.invalid']],
+                ['GET', "/api/families/$f/demo-students", null],
+                ['POST', "/api/families/$f/demo-students", []],
+                ['DELETE', "/api/families/$f/demo-students/" . self::S2, null],
+                ['GET', "/api/families/$f/curriculum", null],
+                ['POST', "/api/families/$f/curriculum/course", ['name' => 'Intruso']],
+                ['POST', "/api/families/$f/curriculum/subject", ['courseId' => self::OWN, 'name' => 'Intrusa']],
+                ['POST', "/api/families/$f/curriculum/topic", ['subjectId' => $subject, 'name' => 'Intruso']],
+                ['POST', "/api/families/$f/curriculum/enrollment", ['subjectId' => $subject, 'studentId' => $s1]],
+                ['GET', "/api/families/$f/activities", null],
+                ['POST', "/api/families/$f/activities", ['subjectId' => $subject, 'studentId' => $s1,
+                    'kind' => 'assignment', 'title' => 'Intrusa', 'dueDate' => '2027-03-19']],
+                ['PATCH', "/api/families/$f/activities/" . self::SIBLING, ['status' => 'completed']],
+                ['PATCH', "/api/families/$f/activities/" . self::OWN_EXAM, ['status' => 'completed']],
+                ['GET', "/api/families/$f/weekly-plan?studentId=$s1&weekStart=2027-03-15&dailyMinutes=60", null],
+                ['POST', "/api/families/$f/tutor/explain", ['studentId' => $s1, 'question' => 'Hola']],
+                ['POST', "/api/families/$f/demo-students/" . self::S2 . '/access', null],
+                ['DELETE', "/api/families/$f/demo-students/$s1/access", null],
+            ] as [$method, $path, $body]) {
+                $response = $this->http($student, $method, $path, $body, $forged);
+                self::assertSame(404, $response->getStatusCode(), "$method $path");
+            }
         }
+
+        self::assertSame($before, $this->guardianStateSnapshot());
+        self::assertSame(200, $this->http($student, 'GET', '/api/student/overview')->getStatusCode());
     }
 
     public function testCodeIsSingleUseAndMalformedOrForeignRequestsFail(): void
@@ -307,6 +336,24 @@ final class StudentAccessHttpTest extends TestCase
     private function csrfHeader(array &$jar, string $path): array
     {
         return ['HTTP_X_ACADEMIA_CSRF' => (string) self::decoded($this->http($jar, 'GET', $path))['token']];
+    }
+
+    /** Row counts any guardian action would change; proves denials had no side effects. @return array<string,int> */
+    private function guardianStateSnapshot(): array
+    {
+        $snapshot = ['family' => (int) $this->db->fetchOne('SELECT count(*) FROM family')];
+        foreach (['family_membership', 'student_profile', 'demo_student_registration', 'guardian_invitation',
+            'study_course', 'study_subject', 'study_topic', 'study_enrollment', 'study_activity',
+            'study_private_note', 'student_access_code', 'tutor_daily_usage'] as $table) {
+            $snapshot[$table] = (int) $this->db->fetchOne(
+                "SELECT count(*) FROM $table WHERE family_id IN (?, ?)", [self::F1, self::F2],
+            );
+        }
+        $snapshot['completed'] = (int) $this->db->fetchOne(
+            "SELECT count(*) FROM study_activity WHERE family_id IN (?, ?) AND status <> 'pending'", [self::F1, self::F2],
+        );
+
+        return $snapshot;
     }
 
     /** @return array<string,mixed> */

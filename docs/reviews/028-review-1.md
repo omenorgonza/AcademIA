@@ -14,6 +14,7 @@ Migración `Version202612270014.sql`; dominio `StudentAccess*`/`StudentSession*`
 6. **Fuga de datos.** El alumno solo recibe su alias y sus actividades. Familia y alumno se derivan en servidor; el cuerpo del PATCH solo acepta `{status}` (asignación masiva → 400). Los exámenes no se pueden marcar.
 7. **Contrato `/api/auth/me`.** Se añade `studentAccess` (booleano). El cliente lo trata como opcional, así que los tests de sesión anteriores siguen válidos.
 8. **Colisiones con TestCase.** Los auxiliares se llaman `http`, `guardianJar`, `studentJar`, `issueCode`, `csrfHeader`, `decoded`, `seedFixtures`, `removeFixtures` y `fakeRepository`. No hay `name`, `run`, `count`, `fail` ni `setUp` sin `parent` problemático.
+9. **Cobertura incompleta de acciones de tutor (hallazgo de la revisión 2).** `testStudentSessionIsDeniedEveryGuardianAction` omitía crear actividades, modificar el currículo, emitir invitaciones y otras rutas. Ahora recorre todas las rutas de tutor de `config/routes.yaml` (tokens CSRF, familias, invitaciones, perfiles demo, currículo `course|subject|topic|enrollment`, actividades GET/POST/PATCH, plan, tutor IA, acceso de alumno, canje y recurso) contra la familia propia y una ajena, con cabecera CSRF falsificada. Exige 404 en todas y compara un recuento de filas de 13 tablas antes y después para probar que no hubo efectos.
 
 ## Privacidad de menores
 Solo perfiles «Demo N» registrados como demo; emails `@student-access.example.invalid`; códigos guardados como hash; respuestas `no-store`; todo tras `ACADEMIA_ALLOW_SYNTHETIC_STUDENTS=yes`.
