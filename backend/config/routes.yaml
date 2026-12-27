@@ -247,6 +247,31 @@ api_guardian_exercise_review:
     studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     exerciseId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 
+# SPEC-032: export and erasure of a demo student's data; every academic read is logged.
+api_privacy_csrf:
+  path: /api/auth/privacy-csrf
+  controller: AcademIA\Http\SessionCsrfTokenController
+  methods: [GET]
+  defaults: { sessionKey: academia.privacy_csrf }
+
+api_demo_student_export:
+  path: /api/families/{familyId}/demo-students/{studentId}/export
+  controller: AcademIA\Http\StudentPrivacyController
+  methods: [GET]
+  defaults: { view: export }
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_demo_student_erasure:
+  path: /api/families/{familyId}/demo-students/{studentId}/erasure
+  controller: AcademIA\Http\StudentPrivacyController
+  methods: [POST]
+  defaults: { view: erasure }
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
 api_student_activity:
   path: /api/student/activities/{activityId}
   controller: AcademIA\Http\StudentSessionController

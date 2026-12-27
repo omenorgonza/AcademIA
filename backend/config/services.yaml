@@ -143,6 +143,15 @@ services:
 
   AcademIA\Progress\ProgressService: ~
 
+  # SPEC-032: access log of academic reads, and export/erasure of a demo student's data.
+  AcademIA\Privacy\AccessLog:
+    alias: AcademIA\Infrastructure\Persistence\DbalAccessLog
+
+  AcademIA\Privacy\StudentDataRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalStudentDataRepository
+
+  AcademIA\Privacy\StudentDataService: ~
+
   AcademIA\Infrastructure\Observability\SafeLogger:
     decorates: logger
     arguments: ['@.inner']

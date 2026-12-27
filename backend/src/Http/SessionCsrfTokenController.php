@@ -12,7 +12,9 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 #[AsController]
 final class SessionCsrfTokenController
 {
-    public const KEYS = ['academia.student_access_csrf', 'academia.student_csrf', ProgressController::CSRF];
+    public const KEYS = [
+        'academia.student_access_csrf', 'academia.student_csrf', ProgressController::CSRF, StudentPrivacyController::CSRF,
+    ];
 
     public function __invoke(Request $request, string $sessionKey): JsonResponse
     {

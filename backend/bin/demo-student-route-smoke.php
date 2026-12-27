@@ -17,6 +17,9 @@ foreach ([
     ['GET', "/api/families/$family/demo-students", 'api_list_demo_students'],
     ['POST', "/api/families/$family/demo-students", 'api_list_demo_students'],
     ['DELETE', "/api/families/$family/demo-students/$student", 'api_delete_demo_student'],
+    // SPEC-032: export (read, logged) and erasure (CSRF mutation) of all the student's data.
+    ['GET', "/api/families/$family/demo-students/$student/export", 'api_demo_student_export'],
+    ['POST', "/api/families/$family/demo-students/$student/erasure", 'api_demo_student_erasure'],
 ] as [$method, $path, $expected]) {
     $matched = $router->matchRequest(Request::create($path, $method));
     if (($matched['_route'] ?? '') !== $expected) {
