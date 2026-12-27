@@ -12,9 +12,10 @@ interface AccessLog
         'exercises', 'progress', 'student_overview', 'student_plan', 'export', 'erasure',
     ];
 
-    /** Student comes from the route, or from the activity when only that is known. False: nothing written. */
+    /** Student is the owner of the routed activity/resource, else the given profile. False: nothing written. */
     public function recordGuardianRead(
         string $actorId, string $familyId, string $resource, ?string $studentId, ?string $activityId,
+        ?string $resourceId = null,
     ): bool;
 
     /** Family and student come from the code-only account, never from the request. */

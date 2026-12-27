@@ -6,7 +6,7 @@ SPEC-023-B dejó pendientes la exportación, la eliminación y el registro de ac
 ## Registro de accesos
 - Migración `Version202612270018.sql`, idempotente: `academic_access_log` (`family_id`, `student_id` o `NULL` en lecturas de toda la familia, `actor_id`, `actor_role` `guardian|student`, `resource`, `accessed_at`). **Nunca** guarda contenido, consultas, respuestas ni notas.
 - Solo se añaden filas: un *trigger* impide reescribirlas, salvo el `ON DELETE SET NULL` del actor (cuenta borrada o código rotado).
-- `AcademicReadRecorder` (suscriptor `kernel.response`) escribe una fila por cada lectura correcta (GET 2xx) de las rutas académicas: perfiles ficticios, catálogo, actividades, nota, plan semanal, acceso a recurso, ejercicios, progreso, exportación y las cuatro rutas del alumno. El rol sale de la membresía o de la cuenta de código, nunca de la petición. El alumno de una nota se deduce de su actividad.
+- `AcademicReadRecorder` (suscriptor `kernel.response`) escribe una fila por cada lectura correcta (GET 2xx) de las rutas académicas: perfiles ficticios, catálogo, actividades, nota, plan semanal, acceso a recurso, ejercicios, progreso, exportación y las cuatro rutas del alumno. El rol sale de la membresía o de la cuenta de código, nunca de la petición. El alumno de una nota o de un recurso es siempre el dueño de esa actividad o recurso, aunque la consulta traiga otro `studentId`.
 - *Fail-closed*: si no se puede escribir, la respuesta se sustituye por 503 `access_log_unavailable` y los datos no salen.
 - Una prueba recorre el enrutador: toda ruta GET bajo `/api/families/` o `/api/student/` debe estar en `AcademicReadRecorder::ROUTES`.
 

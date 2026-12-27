@@ -19,20 +19,26 @@ final readonly class DbalAccessLog implements AccessLog
 
     public function recordGuardianRead(
         string $actorId, string $familyId, string $resource, ?string $studentId, ?string $activityId,
+        ?string $resourceId = null,
     ): bool {
         if (preg_match(self::UUID, $familyId) !== 1) {
             return false;
         }
-        // A student of another family or an unknown activity is simply not linked (NULL).
+        // The owner of a routed activity/resource wins over any studentId; foreign or unknown ids stay NULL.
+        [$table, $column, $reference] = match (true) {
+            $activityId !== null => ['study_activity', 'student_id', $activityId],
+            $resourceId !== null => ['academic_resource', 'student_id', $resourceId],
+            default => ['student_profile', 'id', $studentId],
+        };
+
         return $this->db->executeStatement(
-            'INSERT INTO academic_access_log (family_id, student_id, actor_id, actor_role, resource)
-             SELECT m.family_id, COALESCE(
-                    (SELECT p.id FROM student_profile p WHERE p.family_id = m.family_id AND p.id = CAST(:student AS uuid)),
-                    (SELECT a.student_id FROM study_activity a WHERE a.family_id = m.family_id AND a.id = CAST(:activity AS uuid))),
+            "INSERT INTO academic_access_log (family_id, student_id, actor_id, actor_role, resource)
+             SELECT m.family_id,
+                    (SELECT o.$column FROM $table o WHERE o.family_id = m.family_id AND o.id = CAST(:ref AS uuid)),
                     m.user_id, m.role, CAST(:resource AS varchar)
-             FROM family_membership m WHERE m.family_id = :family AND m.user_id = :actor',
+             FROM family_membership m WHERE m.family_id = :family AND m.user_id = :actor",
             ['family' => $familyId, 'actor' => $actorId, 'resource' => self::resource($resource),
-                'student' => self::uuidOrNull($studentId), 'activity' => self::uuidOrNull($activityId)],
+                'ref' => self::uuidOrNull($reference)],
         ) === 1;
     }
 

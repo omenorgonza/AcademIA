@@ -56,7 +56,7 @@ final readonly class AcademicReadRecorder implements EventSubscriberInterface
                     ? $this->log->recordStudentRead($user->getUserIdentifier(), $resource)
                     : $this->log->recordGuardianRead($user->getUserIdentifier(), (string) $attribute('familyId'),
                         $resource, $attribute('studentId') ?? self::queryStudent($request->query->get('studentId')),
-                        $attribute('activityId')));
+                        $attribute('activityId'), $attribute('resourceId')));
         } catch (\Throwable $failure) {
             // SafeLogger (SPEC-034) keeps only the event name, never the exception text.
             $this->logger->error('Academic access log unavailable.', ['exception' => $failure]);

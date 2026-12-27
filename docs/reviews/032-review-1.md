@@ -31,6 +31,11 @@ Migración `Version202612270018.sql` (`academic_access_log` + *trigger* de solo 
 5. Colisiones con `TestCase`: auxiliares `prepareStudentData`, `saveNote`, `studentTables`, `studentRows`, `logRows`, `unblockAccessLog`, `studentPath`, `http`, `guardianJar`, `studentJar`, `csrfHeader`, `decoded`, `seedFixtures`, `removeFixtures`, `privacyService`, `invalidConfirmations`; ninguno coincide. El repositorio falso usa `ArrayObject` (sin propiedades promovidas por referencia).
 6. El *trigger* de prueba que bloquea el registro se elimina también en `tearDown`, por si la prueba falla a mitad.
 
+## Correcciones tras la revisión 2 (primera ronda)
+1. **Bloqueante — `?studentId` falseaba el alumno de una nota.** `COALESCE` daba prioridad al `studentId` de la consulta sobre el dueño de la actividad. Ahora `DbalAccessLog` elige una sola fuente: dueño de la actividad de la ruta, si no del recurso de la ruta, y solo si no hay ninguna, el perfil indicado. Un id ajeno o desconocido sigue quedando `NULL`.
+2. **Bloqueante — `resource_access` sin alumno.** `AcademicReadRecorder` pasa `resourceId` y el alumno se toma de `academic_resource.student_id` en la misma familia. Así la lectura sale en la exportación y se borra con el alumno (FK con cascada).
+3. Pruebas: la fila `resource_access` del recorrido de 13 lecturas espera ahora `S1`; nueva `testOwnerOfTheReadActivityOrResourceWinsOverAQueryStudentId` lee la nota y el recurso de Demo 1 con `?studentId=<Demo 2>`, comprueba en BD que ambas filas son de Demo 1 y que aparecen en su exportación y no en la del hermano.
+
 ## Compatibilidad
 - Todas las lecturas académicas existentes escriben ahora una fila; su respuesta no cambia salvo si el registro falla (503). Borrar familia, perfil o cuenta sigue funcionando (cascada y `SET NULL`), así que la limpieza de las demás pruebas no cambia.
 - El artículo de cada perfil gana un grupo con dos botones; el `role="status"` nuevo solo aparece tras exportar o al fallar el borrado.
@@ -41,7 +46,7 @@ Migración `Version202612270018.sql` (`academic_access_log` + *trigger* de solo 
 
 ## Riesgos residuales
 - Las copias de seguridad no se borran y el registro no tiene purga automática (retención pendiente).
-- Las lecturas de toda la familia (catálogo, lista de actividades, plan sin filtro) se registran sin alumno y no salen en su exportación.
+- Las lecturas de toda la familia (lista de alumnos, catálogo, lista de actividades, plan sin filtro) se registran sin alumno y no salen en su exportación.
 - El registro añade una escritura por lectura; sin paginación ni límites en la exportación.
 - Clave `synthetic_dev_only` pública en dev/test: el cifrado solo demuestra el flujo; si una nota no se puede descifrar, la exportación da 500.
 

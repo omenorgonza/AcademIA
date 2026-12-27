@@ -210,7 +210,7 @@ final class StudentPrivacyHttpTest extends TestCase
             [$guardian, "$f1/activities/" . self::ACT_S1 . '/note', 'activity_note', self::S1, self::G1, 'guardian'],
             [$guardian, "$f1/weekly-plan?studentId=" . self::S1 . '&weekStart=2027-03-15&dailyMinutes=60', 'weekly_plan',
                 self::S1, self::G1, 'guardian'],
-            [$guardian, "$f1/resources/" . self::RES_S1 . '/access', 'resource_access', null, self::G1, 'guardian'],
+            [$guardian, "$f1/resources/" . self::RES_S1 . '/access', 'resource_access', self::S1, self::G1, 'guardian'],
             [$guardian, $this->studentPath(self::F1, self::S1, '/exercises'), 'exercises', self::S1, self::G1, 'guardian'],
             [$guardian, $this->studentPath(self::F1, self::S1, '/progress'), 'progress', self::S1, self::G1, 'guardian'],
             [$guardian, $this->studentPath(self::F1, self::S1, '/export'), 'export', self::S1, self::G1, 'guardian'],
@@ -241,6 +241,27 @@ final class StudentPrivacyHttpTest extends TestCase
         } catch (DbalException $exception) {
             self::assertStringContainsString('append-only', $exception->getMessage());
         }
+    }
+
+    public function testOwnerOfTheReadActivityOrResourceWinsOverAQueryStudentId(): void
+    {
+        $guardian = $this->guardianJar('spec032-g1@example.invalid');
+        $this->saveNote($guardian, self::ACT_S1, self::NOTE_S1);
+        $f1 = '/api/families/' . self::F1;
+        $spoof = '?studentId=' . self::S2;
+        self::assertSame(200, $this->http($guardian, 'GET', "$f1/activities/" . self::ACT_S1 . "/note$spoof")->getStatusCode());
+        self::assertSame(200, $this->http($guardian, 'GET', "$f1/resources/" . self::RES_S1 . "/access$spoof")->getStatusCode());
+        self::assertSame([[self::S1, 'activity_note'], [self::S1, 'resource_access']], array_map('array_values',
+            $this->db->fetchAllAssociative("SELECT student_id, resource FROM academic_access_log WHERE family_id = ?
+                AND resource IN ('activity_note', 'resource_access') ORDER BY id", [self::F1])));
+
+        // Both reads appear in Demo 1's export and none in the sibling's.
+        $entries = static fn (array $export): array => array_column($export['accessLog'], 'resource');
+        $own = $entries(self::decoded($this->http($guardian, 'GET', $this->studentPath(self::F1, self::S1, '/export'))));
+        $sibling = $entries(self::decoded($this->http($guardian, 'GET', $this->studentPath(self::F1, self::S2, '/export'))));
+        self::assertContains('activity_note', $own);
+        self::assertContains('resource_access', $own);
+        self::assertSame([], array_intersect(['activity_note', 'resource_access'], $sibling));
     }
 
     public function testAReadThatCannotBeLoggedIsNotServed(): void
