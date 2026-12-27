@@ -29,6 +29,16 @@ final class ActivityServiceTest extends TestCase
                 $this->calls[] = ['status', $actorId, $familyId, $activityId, $status];
                 return true;
             }
+            public function update(string $actorId, string $familyId, string $activityId, array $changes): ?bool
+            {
+                $this->calls[] = ['update', $actorId, $familyId, $activityId, $changes];
+                return true;
+            }
+            public function delete(string $actorId, string $familyId, string $activityId): ?bool
+            {
+                $this->calls[] = ['delete', $actorId, $familyId, $activityId];
+                return true;
+            }
         };
 
         return new ActivityService($repository);
@@ -117,5 +127,53 @@ final class ActivityServiceTest extends TestCase
         yield [['status' => 'completed', 'studentId' => self::UUID]];
         yield [['status' => 1]];
         yield [[]];
+    }
+
+    public function testEditForwardsOnlyValidatedTitleAndDateAndDeleteDelegates(): void
+    {
+        $calls = [];
+        $service = $this->service($calls);
+        self::assertTrue($service->edit('guardian', self::UUID, self::UUID, ['dueDate' => '2027-04-02']));
+        self::assertTrue($service->edit('guardian', self::UUID, self::UUID,
+            ['title' => '  Examen final ', 'dueDate' => '2028-02-29']));
+        self::assertTrue($service->delete('guardian', self::UUID, self::UUID));
+        self::assertSame([
+            ['update', 'guardian', self::UUID, self::UUID, ['dueDate' => '2027-04-02']],
+            ['update', 'guardian', self::UUID, self::UUID, ['title' => 'Examen final', 'dueDate' => '2028-02-29']],
+            ['delete', 'guardian', self::UUID, self::UUID],
+        ], $calls);
+    }
+
+    #[DataProvider('invalidEdit')]
+    public function testRejectsInvalidEdit(string $activityId, array $payload): void
+    {
+        $calls = [];
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            $this->service($calls)->edit('guardian', self::UUID, $activityId, $payload);
+        } finally {
+            self::assertSame([], $calls);
+        }
+    }
+
+    public static function invalidEdit(): iterable
+    {
+        yield 'empty' => [self::UUID, []];
+        yield 'bad activity id' => ['bad', ['title' => 'Repaso']];
+        yield 'kind cannot change' => [self::UUID, ['kind' => 'exam']];
+        yield 'student cannot change' => [self::UUID, ['title' => 'Repaso', 'studentId' => self::UUID]];
+        yield 'status mixed with edit' => [self::UUID, ['title' => 'Repaso', 'status' => 'completed']];
+        yield 'title with html' => [self::UUID, ['title' => '<b>x</b>']];
+        yield 'blank title' => [self::UUID, ['title' => '   ']];
+        yield 'title as number' => [self::UUID, ['title' => 7]];
+        yield 'impossible date' => [self::UUID, ['dueDate' => '2027-02-30']];
+        yield 'date as null' => [self::UUID, ['dueDate' => null]];
+    }
+
+    public function testDeleteRejectsMalformedId(): void
+    {
+        $calls = [];
+        $this->expectException(InvalidArgumentException::class);
+        $this->service($calls)->delete('guardian', self::UUID, 'bad');
     }
 }

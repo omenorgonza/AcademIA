@@ -45,6 +45,15 @@ final readonly class ActivitiesController
             || !is_string($provided) || !hash_equals($expected, $provided)) {
             return $fail(403, 'forbidden');
         }
+        // SPEC-027: DELETE carries no body; the activity's encrypted note cascades with it.
+        if ($request->isMethod('DELETE')) {
+            $deleted = $activityId === null ? null : $this->service->delete($actorId, $familyId, $activityId);
+            if ($deleted === null) {
+                return $fail(404, 'not_found');
+            }
+            $session->remove('academia.activity_csrf');
+            return new JsonResponse(['id' => $activityId], 200, $headers);
+        }
         if (!str_starts_with((string) $request->headers->get('Content-Type'), 'application/json')) {
             return $fail(415, 'unsupported_media_type');
         }
@@ -64,12 +73,16 @@ final readonly class ActivitiesController
                     return $fail(404, 'not_found');
                 }
 
-                $updated = $this->service->changeStatus($actorId, $familyId, $activityId, $data);
+                // {"status": …} keeps SPEC-019's contract; anything else is a title/date edit (SPEC-027).
+                $status = array_keys($data) === ['status'];
+                $updated = $status ? $this->service->changeStatus($actorId, $familyId, $activityId, $data)
+                    : $this->service->edit($actorId, $familyId, $activityId, $data);
                 if ($updated === null) {
                     return $fail(404, 'not_found');
                 }
                 $session->remove('academia.activity_csrf');
-                return new JsonResponse(['id' => $activityId, 'status' => $data['status']], 200, $headers);
+                return new JsonResponse($status ? ['id' => $activityId, 'status' => $data['status']]
+                    : ['id' => $activityId], 200, $headers);
             }
 
             $id = $this->service->create($actorId, $familyId, $data);

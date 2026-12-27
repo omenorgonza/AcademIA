@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AcademIA\Privacy;
 
 /**
- * Internal-only port. No route or service exposes academic notes yet.
+ * Guardian-only port, exposed by SPEC-027 through ActivityNoteService.
  * NULL is returned for both forbidden and unknown resources.
  */
 interface AcademicNoteRepository

@@ -76,6 +76,22 @@ try {
     $assert(count($activities->listForGuardian($actor, $family) ?? []) === 1,
         'activity is listed to guardian');
 
+    // SPEC-027: edit and delete keep the same tenant and role checks.
+    $assert($activities->update($actor, $foreign, $id, ['title' => 'Ajena']) === null, 'cross-family edit refused');
+    $assert($activities->update($studentActor, $family, $id, ['dueDate' => '2027-06-02']) === null,
+        'student cannot edit');
+    $assert($activities->update($actor, $family, $id, ['title' => 'Corregidos', 'dueDate' => '2027-06-02']) === true,
+        'guardian can edit title and date');
+    $assert($db->fetchOne("SELECT title || '@' || due_date::text FROM study_activity WHERE id=:id", ['id' => $id])
+        === 'Corregidos@2027-06-02', 'edit persisted');
+    $extra = $activities->create($actor, $family, $payload);
+    $assert(is_string($extra), 'second activity created');
+    $assert($activities->delete($actor, $foreign, $extra) === null, 'cross-family delete refused');
+    $assert($activities->delete($studentActor, $family, $extra) === null, 'student cannot delete');
+    $assert($activities->delete($actor, $family, $extra) === true, 'guardian can delete');
+    $assert($activities->delete($actor, $family, $extra) === null, 'deleting twice is not found');
+    $assert(count($activities->listForGuardian($actor, $family) ?? []) === 1, 'only the deleted activity is gone');
+
     $db->executeStatement(
         'UPDATE family_membership SET is_active=FALSE WHERE family_id=:family AND user_id=:actor',
         ['family' => $family, 'actor' => $actor],
@@ -83,8 +99,10 @@ try {
     $assert($activities->listForGuardian($actor, $family) === null, 'revoked cannot list');
     $assert($activities->changeStatus($actor, $family, $id, 'completed') === null,
         'revoked cannot change status');
+    $assert($activities->update($actor, $family, $id, ['title' => 'Revocada']) === null, 'revoked cannot edit');
+    $assert($activities->delete($actor, $family, $id) === null, 'revoked cannot delete');
 
-    echo "Activity PostgreSQL smoke passed: tenant, enrollment, status, revocation.\n";
+    echo "Activity PostgreSQL smoke passed: tenant, enrollment, status, edit, delete, revocation.\n";
 } finally {
     $db->rollBack();
 }

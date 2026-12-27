@@ -39,23 +39,8 @@ final readonly class ActivityService
             throw new InvalidArgumentException('Invalid activity kind.');
         }
 
-        if (!is_string($data['title'])) {
-            throw new InvalidArgumentException('Invalid activity title.');
-        }
-        $data['title'] = trim($data['title']);
-        if (mb_strlen($data['title'], 'UTF-8') < 1 || mb_strlen($data['title'], 'UTF-8') > 100
-            || preg_match('/^[\p{L}\p{N} .,()_\-:]+$/uD', $data['title']) !== 1) {
-            throw new InvalidArgumentException('Invalid activity title.');
-        }
-
-        if (!is_string($data['dueDate'])
-            || preg_match('/^(?:20[2-9][0-9]|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/D', $data['dueDate']) !== 1) {
-            throw new InvalidArgumentException('Invalid due date.');
-        }
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $data['dueDate']);
-        if (!$date || $date->format('Y-m-d') !== $data['dueDate'] || $data['dueDate'] > '2100-12-31') {
-            throw new InvalidArgumentException('Invalid calendar date.');
-        }
+        $data['title'] = self::title($data['title']);
+        $data['dueDate'] = self::dueDate($data['dueDate']);
 
         return $this->repository->create($actorId, $familyId, $data);
     }
@@ -69,6 +54,60 @@ final readonly class ActivityService
         }
 
         return $this->repository->changeStatus($actorId, $familyId, $activityId, $data['status']);
+    }
+
+    /** SPEC-027: only title and due date change. @param array<string,mixed> $data */
+    public function edit(string $actorId, string $familyId, string $activityId, array $data): ?bool
+    {
+        if (!$this->uuid($activityId) || $data === [] || array_diff(array_keys($data), ['title', 'dueDate']) !== []) {
+            throw new InvalidArgumentException('Invalid activity edit.');
+        }
+        $changes = [];
+        if (array_key_exists('title', $data)) {
+            $changes['title'] = self::title($data['title']);
+        }
+        if (array_key_exists('dueDate', $data)) {
+            $changes['dueDate'] = self::dueDate($data['dueDate']);
+        }
+
+        return $this->repository->update($actorId, $familyId, $activityId, $changes);
+    }
+
+    public function delete(string $actorId, string $familyId, string $activityId): ?bool
+    {
+        if (!$this->uuid($activityId)) {
+            throw new InvalidArgumentException('Invalid activity.');
+        }
+
+        return $this->repository->delete($actorId, $familyId, $activityId);
+    }
+
+    private static function title(mixed $title): string
+    {
+        if (!is_string($title)) {
+            throw new InvalidArgumentException('Invalid activity title.');
+        }
+        $title = trim($title);
+        if (mb_strlen($title, 'UTF-8') < 1 || mb_strlen($title, 'UTF-8') > 100
+            || preg_match('/^[\p{L}\p{N} .,()_\-:]+$/uD', $title) !== 1) {
+            throw new InvalidArgumentException('Invalid activity title.');
+        }
+
+        return $title;
+    }
+
+    private static function dueDate(mixed $dueDate): string
+    {
+        if (!is_string($dueDate)
+            || preg_match('/^(?:20[2-9][0-9]|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/D', $dueDate) !== 1) {
+            throw new InvalidArgumentException('Invalid due date.');
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $dueDate);
+        if (!$date || $date->format('Y-m-d') !== $dueDate || $dueDate > '2100-12-31') {
+            throw new InvalidArgumentException('Invalid calendar date.');
+        }
+
+        return $dueDate;
     }
 
     private function uuid(string $value): bool
