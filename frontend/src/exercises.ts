@@ -3,7 +3,8 @@ export type PracticeTopic = { id: string; name: string; subjectName: string };
 export type Criterion = { criterion: string; met: boolean; explanation: string };
 export type Exercise = {
   id: string; topicId: string; topicName: string; prompt: string; hint: string; model: string;
-  status: 'proposed' | 'answered'; answer: string | null;
+  // 'voided': pending, but the topic lost the validation it was proposed under; it cannot be answered.
+  status: 'proposed' | 'answered' | 'voided'; answer: string | null;
   feedback: { criteria: Criterion[]; nextStep: string } | null;
 };
 export type StudentPractice = { topics: PracticeTopic[]; exercises: Exercise[] };
@@ -32,7 +33,7 @@ function isExercise(value: unknown): value is Exercise {
   const answered = item.status === 'answered';
   return typeof item.id === 'string' && uuid.test(item.id) && typeof item.topicId === 'string' && uuid.test(item.topicId)
     && text(item.topicName, 80) && text(item.prompt, 600) && text(item.hint, 300) && text(item.model, 64)
-    && (answered || item.status === 'proposed')
+    && (answered || item.status === 'proposed' || item.status === 'voided')
     && (answered ? text(item.answer, MAX_ANSWER) : item.answer === null)
     && (answered
       ? !!feedback && typeof feedback === 'object' && Array.isArray(feedback.criteria)

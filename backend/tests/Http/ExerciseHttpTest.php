@@ -147,12 +147,45 @@ final class ExerciseHttpTest extends TestCase
         $this->assertAnswerRejected($student, $id);
         $this->validate($guardian, self::TOPIC, true);
         $this->assertAnswerRejected($student, $id);
+        $this->assertVoided($student, $id);
 
+        // Archiving clears the validation, so restoring the topic does not revive its pending exercises.
         $fresh = $this->propose($student, self::TOPIC);
         $this->patchTopic($guardian, ['archived' => true]);
         $this->assertAnswerRejected($student, $fresh);
+        $this->patchTopic($guardian, ['archived' => false]);
+        self::assertNull($this->db->fetchOne('SELECT validated_at FROM study_topic WHERE id = ?', [self::TOPIC]));
+        self::assertSame([], self::decoded($this->http($student, 'GET', '/api/student/exercises'))['topics']);
+        $this->assertAnswerRejected($student, $fresh);
+        $this->assertVoided($student, $fresh);
+
+        // The same holds when the subject above the topic is archived and restored.
+        $this->validate($guardian, self::TOPIC, true);
+        $third = $this->propose($student, self::TOPIC);
+        $this->patchCatalog($guardian, 'subject', self::SUBJECT, ['archived' => true]);
+        $this->patchCatalog($guardian, 'subject', self::SUBJECT, ['archived' => false]);
+        self::assertNull($this->db->fetchOne('SELECT validated_at FROM study_topic WHERE id = ?', [self::TOPIC]));
+        $this->validate($guardian, self::TOPIC, true);
+        $this->assertAnswerRejected($student, $third);
+        $this->assertVoided($student, $third);
         self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM study_exercise WHERE answered_at IS NOT NULL
             AND family_id = ?', [self::F1]));
+    }
+
+    public function testListingMarksOnlyCurrentPendingExercisesAsAnswerable(): void
+    {
+        $guardian = $this->guardianJar('spec029-g1@example.invalid');
+        $this->validate($guardian, self::TOPIC, true);
+        $student = $this->studentJar($guardian, self::S1);
+        $id = $this->propose($student, self::TOPIC);
+        self::assertSame('proposed', $this->exerciseStatus($student, $id));
+
+        $this->validate($guardian, self::TOPIC, false);
+        $this->assertVoided($student, $id);
+        // The guardian sees the same status; voided rows carry no answer or feedback.
+        $seen = self::decoded($this->http($guardian, 'GET', '/api/families/' . self::F1 . '/demo-students/' . self::S1 . '/exercises'));
+        self::assertSame(['voided', null, null], [$seen['exercises'][0]['status'], $seen['exercises'][0]['answer'],
+            $seen['exercises'][0]['feedback']]);
     }
 
     public function testRenamingATopicRequiresValidatingItAgain(): void
@@ -287,10 +320,30 @@ final class ExerciseHttpTest extends TestCase
     /** @param array<string,string> $jar @param array<string,mixed> $change */
     private function patchTopic(array &$jar, array $change, string $topic = self::TOPIC): void
     {
+        $this->patchCatalog($jar, 'topic', $topic, $change);
+    }
+
+    /** @param array<string,string> $jar */
+    private function patchCatalog(array &$jar, string $kind, string $id, array $change): void
+    {
         $token = (string) self::decoded($this->http($jar, 'GET', '/api/auth/curriculum-csrf'))['token'];
-        $response = $this->http($jar, 'PATCH', '/api/families/' . self::F1 . "/curriculum/topic/$topic",
+        $response = $this->http($jar, 'PATCH', '/api/families/' . self::F1 . "/curriculum/$kind/$id",
             $change, ['HTTP_X_ACADEMIA_CSRF' => $token]);
         self::assertSame(200, $response->getStatusCode());
+    }
+
+    /** @param array<string,string> $jar */
+    private function exerciseStatus(array &$jar, string $id): ?string
+    {
+        $exercises = self::decoded($this->http($jar, 'GET', '/api/student/exercises'))['exercises'];
+
+        return array_column($exercises, 'status', 'id')[$id] ?? null;
+    }
+
+    /** @param array<string,string> $jar */
+    private function assertVoided(array &$jar, string $id): void
+    {
+        self::assertSame('voided', $this->exerciseStatus($jar, $id));
     }
 
     /** @param array<string,string> $jar */

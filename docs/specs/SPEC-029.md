@@ -5,7 +5,8 @@ Roadmap V1 #22. El alumno ficticio (sesión SPEC-028) practica **solo** temas im
 
 ## Modelo
 - `study_topic.validated_at TIMESTAMPTZ NULL`: el tutor marca el tema como «impartido y validado». Validar dos veces conserva la primera fecha; retirar la validación la borra. **Renombrar un tema** con otro nombre también la borra: es contenido nuevo y hay que volver a validarlo.
-- Un ejercicio pendiente solo se puede responder si el tema sigue siendo practicable (validado, activo hasta el curso, alumno inscrito) **y** el ejercicio se propuso con la validación vigente (`created_at >= validated_at`). Si se retira la validación, se archiva o se renombra el tema, los ejercicios pendientes se anulan aunque luego se vuelva a validar.
+- Un ejercicio pendiente solo se puede responder si el tema sigue siendo practicable (validado, activo hasta el curso, alumno inscrito) **y** el ejercicio se propuso con la validación vigente (`created_at >= validated_at`). Si se retira la validación, se archiva o se renombra el tema, los ejercicios pendientes se anulan aunque luego se vuelva a validar. **Archivar** un tema, o la asignatura o el curso que lo contienen, también borra `validated_at`: al restaurarlo hay que volver a validarlo y los ejercicios anteriores siguen anulados.
+- Estado de cada ejercicio en los listados: `answered`, `proposed` (pendiente y respondible) o `voided` (pendiente pero anulado; sin respuesta ni corrección y sin formulario en la interfaz).
 - `study_exercise`: enunciado, pista y modelo en claro (vienen del catálogo y de plantillas fijas); **respuesta y corrección solo como cifrado autenticado** (`SodiumAcademicFieldCipher`, contexto familia + alumno + campo `exercise_answer` / `exercise_feedback`). FK compuesta al tema (misma familia y asignatura, `NO ACTION`) y a la inscripción (`CASCADE`). Una respuesta por ejercicio.
 - `tutor_exercise_usage`: cuota diaria por alumno (máx. 10 ejercicios nuevos/día UTC).
 - Presupuesto: cada propuesta y cada corrección reservan un sobre de 2048 tokens y 5 céntimos en `tutor_daily_budget` (tope familiar compartido con SPEC-022: 100 000 tokens y 1000 céntimos/día). Cuota y presupuesto se reservan en **una transacción** (fila `family` bloqueada primero); si uno falla, no se consume nada.
@@ -33,9 +34,9 @@ Roadmap V1 #22. El alumno ficticio (sesión SPEC-028) practica **solo** temas im
 
 ## Pruebas
 - Unitarias: `ExerciseServiceTest` (puerto offline, entrada estricta, cuota, presupuesto, denegación, salida maliciosa), `ProvisionedAcademicCipherTest`, casos `validated` en `CurriculumServiceTest`.
-- HTTP + PostgreSQL: `ExerciseHttpTest` (flujo completo, cifrado en BD, temas no elegibles, alumno hermano, tutor ajeno, tutor en rutas de alumno, cuota y presupuesto con rollback, CSRF y JSON estricto, 409 al borrar tema usado, respuesta pendiente rechazada tras retirar la validación, archivar o renombrar el tema). `StudentAccessHttpTest` añade las rutas nuevas de tutor a la denegación del alumno.
+- HTTP + PostgreSQL: `ExerciseHttpTest` (flujo completo, cifrado en BD, temas no elegibles, alumno hermano, tutor ajeno, tutor en rutas de alumno, cuota y presupuesto con rollback, CSRF y JSON estricto, 409 al borrar tema usado, respuesta pendiente rechazada tras retirar la validación, archivar o renombrar el tema, también tras restaurar el tema o su asignatura; estado `voided` en el listado del alumno y del tutor). `StudentAccessHttpTest` añade las rutas nuevas de tutor a la denegación del alumno.
 - Node: `tests/exercises.test.mjs` y caso SPEC-029 en `tests/curriculum.test.mjs`.
-- Playwright: el tutor valida un tema en React; el alumno lo pide, responde y ve la corrección; un tema no validado no aparece y la API lo rechaza (404).
+- Playwright: el tutor valida un tema en React; el alumno lo pide, responde y ve la corrección; un tema no validado no aparece y la API lo rechaza (404); tras retirar la validación, el ejercicio pendiente se muestra anulado y sin formulario.
 
 ## Fuera de alcance
 Proveedor LLM real (sigue la puerta de SPEC-021), vista del tutor en React (hay API), reintentos o edición de respuestas, notas o calificaciones, datos reales.

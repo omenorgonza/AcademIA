@@ -568,7 +568,7 @@ test('SPEC-029: student practises a validated topic and sees formative feedback;
     { alias: `Demo ${n}`, acknowledged: true });
   const course = await post('/api/auth/curriculum-csrf', `${catalog}/course`, { name: `Curso SPEC29 ${n}` });
   const subject = await post('/api/auth/curriculum-csrf', `${catalog}/subject`, { courseId: course.id, name: `Mates ${n}` });
-  await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Proporciones ${n}` });
+  const taught = await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Proporciones ${n}` });
   const pending = await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Pendiente ${n}` });
   await post('/api/auth/curriculum-csrf', `${catalog}/enrollment`, { subjectId: subject.id, studentId });
 
@@ -613,6 +613,19 @@ test('SPEC-029: student practises a validated topic and sees formative feedback;
     const seen = await (await page.request.get(`/api/families/${FAMILY_A}/demo-students/${studentId}/exercises`)).json();
     expect(seen.exercises[0].status).toBe('answered');
     expect(seen.exercises[0].feedback.criteria).toHaveLength(3);
+
+    // A pending exercise is voided once the guardian retires the validation: no answer form is offered.
+    await topics.selectOption({ label: `Mates ${n} · Proporciones ${n}` });
+    await practice.getByRole('button', { name: 'Pedir ejercicio' }).click();
+    await expect(practice.getByRole('button', { name: 'Enviar respuesta' })).toHaveCount(1);
+    const retireToken = (await (await page.request.get('/api/auth/curriculum-csrf')).json()).token;
+    expect((await page.request.patch(`${catalog}/topic/${taught.id}`, {
+      headers: { 'X-Academia-CSRF': retireToken }, data: { validated: false },
+    })).status()).toBe(200);
+    await student.reload();
+    await expect(practice.getByText(/Ejercicio anulado/)).toHaveCount(1);
+    await expect(practice.getByRole('button', { name: 'Enviar respuesta' })).toHaveCount(0);
+    await expect(practice.getByText('Corrección formativa')).toHaveCount(1);
   } finally {
     await studentContext.close();
   }

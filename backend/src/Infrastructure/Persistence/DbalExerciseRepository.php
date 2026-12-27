@@ -18,9 +18,12 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
         JOIN study_enrollment e ON e.family_id = t.family_id AND e.subject_id = t.subject_id AND e.student_id = :student
         WHERE t.family_id = :family AND t.archived_at IS NULL AND t.validated_at IS NOT NULL';
 
-    // Pending, own, and proposed under the topic's current validation (retire/rename/archive voids it).
+    // Proposed under the topic's current validation (retire/rename/archive voids it).
+    private const CURRENT = 'EXISTS (SELECT 1 ' . self::PRACTICE . ' AND t.id = x.topic_id AND x.created_at >= t.validated_at)';
+
+    // Pending, own and still current.
     private const ANSWERABLE = 'x.family_id = :family AND x.student_id = :student AND x.id = :id AND x.answered_at IS NULL
-        AND EXISTS (SELECT 1 ' . self::PRACTICE . ' AND t.id = x.topic_id AND x.created_at >= t.validated_at)';
+        AND ' . self::CURRENT;
 
     public function __construct(private Connection $db, private AcademicFieldCipher $cipher)
     {
@@ -132,9 +135,9 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
     private function exercises(string $familyId, string $studentId): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT x.id, x.topic_id, t.name AS topic_name, x.prompt, x.hint, x.model,
-                    x.answer_ciphertext, x.feedback_ciphertext
-             FROM study_exercise x JOIN study_topic t ON t.family_id = x.family_id AND t.id = x.topic_id
+            'SELECT x.id, x.topic_id, tp.name AS topic_name, x.prompt, x.hint, x.model,
+                    x.answer_ciphertext, x.feedback_ciphertext, (' . self::CURRENT . ')::int AS is_current
+             FROM study_exercise x JOIN study_topic tp ON tp.family_id = x.family_id AND tp.id = x.topic_id
              WHERE x.family_id = :family AND x.student_id = :student
              ORDER BY x.created_at DESC, x.id LIMIT 50',
             ['family' => $familyId, 'student' => $studentId],
@@ -151,7 +154,8 @@ final readonly class DbalExerciseRepository implements ExerciseRepository
                 'id' => (string) $row['id'], 'topicId' => (string) $row['topic_id'],
                 'topicName' => (string) $row['topic_name'], 'prompt' => (string) $row['prompt'],
                 'hint' => (string) $row['hint'], 'model' => (string) $row['model'],
-                'status' => $answered ? 'answered' : 'proposed',
+                // A pending exercise the topic no longer backs is voided and cannot be answered.
+                'status' => $answered ? 'answered' : ((int) $row['is_current'] === 1 ? 'proposed' : 'voided'),
                 'answer' => $answered
                     ? $this->cipher->decrypt($row['answer_ciphertext'], $familyId, $studentId, 'exercise_answer') : null,
                 'feedback' => $feedback,

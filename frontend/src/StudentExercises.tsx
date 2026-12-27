@@ -64,6 +64,7 @@ export function StudentExercises() {
             onChange={event => setDrafts(current => ({ ...current, [exercise.id]: event.target.value }))}/>
           <button className="button primary" type="submit" disabled={busy}>Enviar respuesta</button>
         </form>}
+        {exercise.status === 'voided' && <span>Ejercicio anulado: el tema ya no está validado o ha cambiado. Pide uno nuevo cuando vuelva a estar disponible.</span>}
         {exercise.feedback && <>
           <span>Tu respuesta: {exercise.answer}</span>
           <b>Corrección formativa</b>

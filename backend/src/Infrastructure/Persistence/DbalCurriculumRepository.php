@@ -35,6 +35,13 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
         ],
     ];
 
+    // Topics whose validation an archived parent voids (SPEC-029).
+    private const CLEAR_VALIDATION = [
+        'subject' => 'UPDATE study_topic SET validated_at=NULL WHERE family_id=:family AND subject_id=:id',
+        'course' => 'UPDATE study_topic t SET validated_at=NULL FROM study_subject s
+            WHERE s.family_id=t.family_id AND s.id=t.subject_id AND t.family_id=:family AND s.course_id=:id',
+    ];
+
     public function __construct(private Connection $db)
     {
     }
@@ -162,13 +169,14 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
             }
 
             // Archiving or validating twice keeps the first timestamp; undoing clears it.
-            // A renamed topic is new content: it needs validating again (SPEC-029).
+            // A renamed or archived topic needs validating again, so restoring it revives nothing (SPEC-029).
             $set = match (true) {
                 array_key_exists('name', $change) && $kind === 'topic'
                     => 'validated_at=CASE WHEN name=:name THEN validated_at END, name=:name',
                 array_key_exists('name', $change) => 'name=:name',
                 array_key_exists('validated', $change) => $change['validated']
                     ? 'validated_at=COALESCE(validated_at, NOW())' : 'validated_at=NULL',
+                $change['archived'] && $kind === 'topic' => 'archived_at=COALESCE(archived_at, NOW()), validated_at=NULL',
                 $change['archived'] => 'archived_at=COALESCE(archived_at, NOW())',
                 default => 'archived_at=NULL',
             };
@@ -177,6 +185,10 @@ final readonly class DbalCurriculumRepository implements CurriculumRepository
                 $params['name'] = $change['name'];
             }
             $updated = $db->executeStatement("UPDATE $table SET $set WHERE family_id=:family AND id=:id", $params);
+            if ($updated === 1 && ($change['archived'] ?? false) === true && $kind !== 'topic') {
+                // Archiving a subject or course also clears the validation of the topics below it.
+                $db->executeStatement(self::CLEAR_VALIDATION[$kind], ['family' => $familyId, 'id' => $id]);
+            }
 
             return $updated === 1 ? true : null;
         });
