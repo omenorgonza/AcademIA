@@ -32,7 +32,7 @@ export function StudentAccessControls({ familyId, studentId }: { familyId: strin
       onClick={() => { void run('activate'); }}>Activar acceso del alumno</button>
     <button className="button secondary" type="button" disabled={busy}
       onClick={() => { void run('revoke'); }}>Revocar acceso</button>
-    {code && <code aria-label="Código de acceso del alumno">{code}</code>}
+    {code && <span role="group" aria-label="Código de acceso del alumno"><code>{code}</code></span>}
     {status && <small role="status">{status}</small>}
   </span>;
 }

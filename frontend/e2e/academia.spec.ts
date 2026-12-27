@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { activate, audit, exitSession, tabTo } from './accessibility';
+import { devices, expect, test, type Page } from '@playwright/test';
 
 const FAMILY_A = '00000000-0000-4000-8000-000000000713';
 const FAMILY_B = '00000000-0000-4000-8000-000000000714';
@@ -14,12 +15,23 @@ async function signIn(page: Page, email: string, password: string) {
   await expect(page.getByRole('heading', { name: 'Sesión iniciada' })).toBeVisible();
 }
 
-test('anonymous visitors see demo only; API denies family context', async ({ page, request }) => {
+test('@mobile anonymous visitors see demo only; API denies family context', async ({ page, request, isMobile }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Aprender con un plan claro.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Vista de alumno (demo)' }).click();
+  await audit(page);
+  const preview = page.getByRole('button', { name: 'Vista de alumno (demo)' });
+  if (isMobile) await preview.tap();
+  else await activate(page, preview);
   await expect(page.getByText('Demostración con datos ficticios.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tu plan de hoy' })).toBeVisible();
+  await audit(page);
+  const task = page.getByRole('checkbox').first();
+  if (isMobile) await task.tap();
+  else {
+    await tabTo(page, task);
+    await page.keyboard.press('Space');
+  }
+  await expect(task).toBeChecked();
   await expect((await request.get('/api/auth/families')).status()).toBe(401);
 });
 
@@ -467,8 +479,9 @@ test('SPEC-028: guardian activates access, student marks homework, guardian sees
 
     const own = student.getByRole('region', { name: 'Tus deberes y exámenes' })
       .getByRole('article').filter({ hasText: title });
-    await own.getByRole('button', { name: 'Marcar como hecho' }).click();
+    await activate(student, own.getByRole('button', { name: 'Marcar como hecho' }));
     await expect(own.getByText('Hecho', { exact: true })).toBeVisible();
+    await expect(own.getByRole('button', { name: 'Marcar pendiente' })).toBeFocused();
 
     // One-time code, tutor actions and CSRF-less mutations are all refused.
     expect((await replayContext.request.post('/api/auth/student-access', { data: { code } })).status()).toBe(401);
@@ -699,10 +712,19 @@ test('SPEC-029: student practises a validated topic and sees formative feedback;
   }
 });
 
-test('SPEC-030: guardian sees progress and overrides a correction; the student sees updated progress', async ({ page, browser }) => {
-  const n = 200 + Math.floor(Math.random() * 700);
+test('@mobile SPEC-030: guardian sees progress and overrides a correction; the student sees updated progress', async ({ page, browser, isMobile, baseURL }, testInfo) => {
+  test.setTimeout(90_000);
+  const n = (isMobile ? 960 : 950) + testInfo.retry;
   const comment = `Revisión ${n}: buen ejemplo, pero explica qué se mantiene constante.`;
-  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  await page.goto('/');
+  await tabTo(page, page.getByLabel('Correo electrónico'));
+  await page.keyboard.type('e2e-guardian@example.invalid');
+  await tabTo(page, page.getByLabel('Contraseña'));
+  await page.keyboard.type('Guardian-E2E-password-123');
+  await activate(page, page.getByRole('button', { name: 'Entrar', exact: true }));
+  await expect(page.getByRole('heading', { name: 'Sesión iniciada' })).toBeFocused();
+  await expect(page.getByLabel('Familia para pruebas')).toBeVisible();
+  await audit(page);
 
   async function post(csrfPath: string, path: string, data?: Record<string, unknown>) {
     const token = (await (await page.request.get(csrfPath)).json()).token;
@@ -724,22 +746,30 @@ test('SPEC-030: guardian sees progress and overrides a correction; the student s
   const { code } = await post('/api/auth/student-access-csrf', `/api/families/${FAMILY_A}/demo-students/${studentId}/access`);
   const progressPath = `/api/families/${FAMILY_A}/demo-students/${studentId}/progress`;
 
-  const studentContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' });
+  const studentContext = await browser.newContext({ ...devices[isMobile ? 'Pixel 5' : 'Desktop Chrome'], baseURL });
   try {
     // The student answers one exercise and sees the automatic correction counted in their progress.
     const student = await studentContext.newPage();
     await student.goto('/');
-    await student.getByLabel('Código de acceso del alumno').fill(code);
-    await student.getByRole('button', { name: 'Entrar como alumno' }).click();
-    await expect(student.getByRole('heading', { name: `Hola, Demo ${n}` })).toBeVisible();
+    await tabTo(student, student.getByLabel('Código de acceso del alumno'));
+    await student.keyboard.type(code);
+    await activate(student, student.getByRole('button', { name: 'Entrar como alumno' }));
+    await expect(student.getByRole('heading', { name: `Hola, Demo ${n}` })).toBeFocused();
     const practice = student.getByRole('region', { name: 'Practicar' });
-    await practice.getByLabel('Tema para practicar').selectOption({ label: `Mates SPEC30 ${n} · Proporciones ${n}` });
-    await practice.getByRole('button', { name: 'Pedir ejercicio' }).click();
+    const topics = practice.getByLabel('Tema para practicar');
+    await expect(topics.locator('option')).toHaveCount(2);
+    await audit(student);
+    await tabTo(student, topics);
+    await student.keyboard.press('ArrowDown');
+    await expect(topics).toHaveValue(topic.id);
+    await activate(student, practice.getByRole('button', { name: 'Pedir ejercicio' }));
     const exercise = practice.getByRole('article', { name: `Ejercicio de Proporciones ${n}` });
-    await exercise.getByLabel('Tu respuesta').fill(
+    await expect(exercise.getByLabel('Tu respuesta')).toBeFocused();
+    await audit(student);
+    await student.keyboard.type(
       'Una proporción compara dos cantidades que cambian a la vez. Por ejemplo, 2 lápices cuestan 4 euros y 4 lápices cuestan 8.');
-    await exercise.getByRole('button', { name: 'Enviar respuesta' }).click();
-    await expect(exercise.getByText('Corrección formativa')).toBeVisible();
+    await activate(student, exercise.getByRole('button', { name: 'Enviar respuesta' }));
+    await expect(exercise.getByText('Corrección formativa')).toBeFocused();
     const own = student.getByRole('group', { name: 'Resumen de tu progreso' });
     await expect(own).toContainText('Ejercicios respondidos: 1');
     await expect(own).toContainText('Criterios conseguidos: 3 de 3 criterios');
@@ -754,19 +784,26 @@ test('SPEC-030: guardian sees progress and overrides a correction; the student s
     expect((await page.request.post(reviewPath, { data: { decision: 'confirmed' } })).status()).toBe(403);
 
     // The guardian opens the progress of the profile in React and overrides the correction.
-    await page.getByLabel('Familia para pruebas').selectOption(FAMILY_A);
+    const family = page.getByLabel('Familia para pruebas');
+    await tabTo(page, family);
+    const index = await family.locator(`option[value="${FAMILY_A}"]`).evaluate(option => (option as HTMLOptionElement).index);
+    for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown');
+    await expect(family).toHaveValue(FAMILY_A);
     const demo = page.getByRole('region', { name: 'Perfiles de alumnos ficticios (desarrollo)' })
       .getByRole('article').filter({ hasText: `Demo ${n}` }).first();
-    await demo.getByRole('button', { name: `Ver progreso de Demo ${n}`, exact: true }).click();
+    await activate(page, demo.getByRole('button', { name: `Ver progreso de Demo ${n}`, exact: true }));
     const summary = demo.getByRole('group', { name: `Resumen de Demo ${n}` });
     await expect(summary).toContainText('Ejercicios respondidos: 1');
     await expect(summary).toContainText('Criterios conseguidos: 3 de 3 criterios');
     await expect(summary).toContainText('Actividades con nota del tutor: 0');
     const review = demo.getByRole('article', { name: `Revisión de Proporciones ${n}` });
     await expect(review.getByText('Sin revisar')).toBeVisible();
-    await review.getByLabel('Decisión de la revisión').selectOption('overridden');
-    await review.getByLabel('Comentario para el alumno (se guarda cifrado)').fill(comment);
-    await review.getByRole('button', { name: 'Guardar revisión' }).click();
+    await audit(page);
+    await tabTo(page, review.getByLabel('Decisión de la revisión'));
+    await page.keyboard.press('ArrowDown');
+    await tabTo(page, review.getByLabel('Comentario para el alumno (se guarda cifrado)'));
+    await page.keyboard.type(comment);
+    await activate(page, review.getByRole('button', { name: 'Guardar revisión' }));
     const history = review.getByRole('list', { name: 'Historial de revisiones' });
     await expect(history.getByRole('listitem')).toHaveCount(1);
     await expect(history).toContainText('e2e-guardian@example.invalid');
@@ -783,6 +820,9 @@ test('SPEC-030: guardian sees progress and overrides a correction; the student s
     await expect(student.getByText('e2e-guardian@example.invalid')).toHaveCount(0);
     await expect(own).toContainText('Correcciones revisadas por el tutor: 1 · anuladas por el tutor: 1');
     await expect(own).toContainText('Criterios conseguidos: sin criterios');
+    await audit(student);
+    await exitSession(student);
+    await exitSession(page);
   } finally {
     await studentContext.close();
   }
