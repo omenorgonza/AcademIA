@@ -13,3 +13,5 @@
 *.key
 *.p12
 /backend/var/
+# SPEC-035 persistent demo: cluster, secrets and backups stay local.
+/.academia-demo/
