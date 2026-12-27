@@ -747,7 +747,7 @@ test('@mobile SPEC-030: SPEC-037 V1: homework, practice and guardian review pers
   const exam = `Examen de proporciones ${n}`;
   for (const [kind, title] of [['assignment', homework], ['exam', exam]]) {
     await post('/api/auth/activity-csrf', `/api/families/${FAMILY_A}/activities`, {
-      subjectId: subject.id, topicId: topic.id, studentId, kind, title, dueDate: '2099-12-31',
+      subjectId: subject.id, studentId, kind, title, dueDate: '2099-12-31', topicId: topic.id,
     });
   }
   const { code } = await post('/api/auth/student-access-csrf', `/api/families/${FAMILY_A}/demo-students/${studentId}/access`);

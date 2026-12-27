@@ -1,6 +1,6 @@
 # V1 · Resumen ejecutivo y validación
 
-**Decisión pendiente.** El piloto permite evaluar si un tutor puede seguir el trabajo de un alumno ficticio y corregir el feedback automático. El recorrido está definido en código. Falta observar su ejecución en CI y completar la revisión independiente. El lanzamiento público y el uso de datos reales de menores siguen bloqueados.
+**Decisión pendiente.** El piloto permite evaluar si un tutor puede seguir el trabajo de un alumno ficticio y corregir el feedback automático. El recorrido está definido en código. El último intento comunicado falló al crear las actividades. Falta repetir la CI con la corrección y completar la revisión independiente. El lanzamiento público y el uso de datos reales de menores siguen bloqueados.
 
 ## Guion de demostración
 
@@ -20,8 +20,8 @@ El [caso SPEC-037 V1](../../frontend/e2e/academia.spec.ts) prepara el perfil, ca
 
 | Control | Dónde comprobarlo | Estado |
 | --- | --- | --- |
-| Recorrido completo | Informe Playwright de `e2e`, caso SPEC-037 V1 en desktop y mobile | Pendiente |
-| Regresión y compilación | [checks](../../.github/workflows/checks.yml), jobs backend, frontend y e2e en el mismo SHA | Pendiente |
+| Recorrido completo | Informe Playwright de `e2e`, caso SPEC-037 V1 en desktop y mobile | Ambos fallaron antes de la corrección. Nueva ejecución pendiente |
+| Regresión y compilación | [checks](../../.github/workflows/checks.yml), jobs backend, frontend y e2e en el mismo SHA | e2e falló. Sin evidencia de los otros dos jobs en el extracto |
 | Recuperación de la demo | Paso de bootstrap del backend y [prueba de recuperación](../../scripts/demo-recovery-test.sh) | Pendiente de ejecución verificable |
 | Privacidad y seguridad | [Auditoría intensiva SPEC-036](../security/V1-audit.md) y casos SPEC-028 y SPEC-032 | Informe estático disponible. Regresión pendiente |
 | Revisión de cambios | [Revisión 1](../reviews/037-review-1.md) | Comprobaciones parciales. Falta revisión 2 |

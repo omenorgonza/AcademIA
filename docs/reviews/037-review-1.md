@@ -16,3 +16,12 @@ Base local `ac663c149cc6e855bc98afd37d641f899954f3f3` más cambios sin commit. *
 - Faltan `frontend/node_modules` y `backend/vendor`. Sin red no se instalaron dependencias ni se ejecutaron build, Playwright, verificación completa o consulta de CI. No hay resultado acreditado de checks para estos cambios.
 
 Quedan pendientes la ejecución completa y la revisión 2 por otro agente o el TL sobre el diff final.
+
+## Corrección tras el fallo de CI
+
+Base local `0cf4be0beaff1595f9f773c94e60ec677a0eb29f` más cambios sin commit. El extracto recibido del 27 de diciembre de 2026 registra 23 casos aprobados y dos fallidos en e2e, sin SHA ni enlace. En ambos proyectos falló SPEC-037. La traza móvil señala la creación de actividades en la línea 749, donde se esperaba HTTP 201.
+
+[ActivityService::create](../../backend/src/Activities/ActivityService.php) compara las claves en orden estricto. El escenario enviaba `topicId` en segundo lugar. Se movió al final para el deber y el examen, manteniendo la asociación al tema y la exigencia de HTTP 201.
+
+- Una comprobación local con Node comparó las claves tras serializar y deserializar ambos objetos con las extraídas del servicio PHP. Coincidieron en los dos casos. Esta comprobación no ejecuta el servicio.
+- Se repitieron los comandos de evidencia local con el mismo resultado. Sin dependencias instaladas ni acceso a red, quedan pendientes Playwright, la batería completa y checks sobre el nuevo SHA.
