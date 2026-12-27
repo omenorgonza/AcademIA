@@ -110,6 +110,12 @@ services:
   AcademIA\Privacy\AcademicFieldCipher:
     alias: AcademIA\Privacy\ProvisionedAcademicCipher
 
+  # SPEC-027: guardian note per activity, stored only as ciphertext (SPEC-023-B repository).
+  AcademIA\Privacy\AcademicNoteRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalAcademicNoteRepository
+
+  AcademIA\Activities\ActivityNoteService: ~
+
   AcademIA\Exercises\OfflineExerciseProvider: ~
 
   AcademIA\Exercises\ExerciseProvider:

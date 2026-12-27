@@ -553,6 +553,72 @@ test('SPEC-026: guardian edits and archives a topic; selector hides it and the o
   })).status()).toBe(404);
 });
 
+test('SPEC-027: guardian creates an exam, edits its date, adds an encrypted note and sees it after reload', async ({ page }) => {
+  const n = 200 + Math.floor(Math.random() * 700);
+  const title = `Examen SPEC27 ${n}`;
+  const note = `Nota ${n}: 8,5 sobre 10`;
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  async function post(csrfPath: string, path: string, data: Record<string, unknown>) {
+    const token = (await (await page.request.get(csrfPath)).json()).token;
+    const response = await page.request.post(path, { headers: { 'X-Academia-CSRF': token }, data });
+    expect(response.status()).toBe(201);
+    return response.json();
+  }
+  const catalog = `/api/families/${FAMILY_A}/curriculum`;
+  const { studentId } = await post('/api/auth/demo-student-csrf', `/api/families/${FAMILY_A}/demo-students`,
+    { alias: `Demo ${n}`, acknowledged: true });
+  const course = await post('/api/auth/curriculum-csrf', `${catalog}/course`, { name: `Curso SPEC27 ${n}` });
+  const subject = await post('/api/auth/curriculum-csrf', `${catalog}/subject`,
+    { courseId: course.id, name: `Física SPEC27 ${n}` });
+  await post('/api/auth/curriculum-csrf', `${catalog}/enrollment`, { subjectId: subject.id, studentId });
+
+  // Create the exam through React.
+  await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
+  await page.getByLabel('Asignatura', { exact: true }).selectOption({ label: `Física SPEC27 ${n}` });
+  await page.getByLabel('Perfil ficticio inscrito').selectOption({ label: `Demo ${n}` });
+  await page.getByLabel('Tipo de actividad').selectOption('exam');
+  await page.getByLabel('Título de actividad').fill(title);
+  await page.getByLabel('Fecha de entrega o examen').fill('2099-11-10');
+  await page.getByRole('button', { name: 'Añadir actividad' }).click();
+  const saved = page.getByRole('region', { name: 'Actividades guardadas' });
+  const exam = saved.getByRole('article').filter({ hasText: title });
+  await expect(exam.getByText('Examen · 2099-11-10')).toBeVisible();
+
+  // Edit its date, then add the note.
+  await exam.getByRole('button', { name: `Editar actividad ${title}`, exact: true }).click();
+  await exam.getByLabel('Nueva fecha').fill('2099-11-24');
+  await exam.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(exam.getByText('Examen · 2099-11-24')).toBeVisible();
+  await exam.getByRole('button', { name: `Nota de ${title}`, exact: true }).click();
+  await exam.getByLabel('Nota del tutor (se guarda cifrada)').fill(note);
+  await exam.getByRole('button', { name: 'Guardar nota' }).click();
+  await expect(exam.getByText(`Nota del tutor: ${note}`)).toBeVisible();
+
+  // After a reload both changes come back from PostgreSQL.
+  await page.reload();
+  await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
+  const reloaded = page.getByRole('region', { name: 'Actividades guardadas' }).getByRole('article').filter({ hasText: title });
+  await expect(reloaded.getByText('Examen · 2099-11-24')).toBeVisible();
+  await expect(reloaded.getByText(`Nota del tutor: ${note}`)).toBeVisible();
+
+  // The list only flags the note; reading or writing it needs the owner family and CSRF.
+  const listed = await (await page.request.get(`/api/families/${FAMILY_A}/activities`)).json();
+  const row = listed.activities.find((item: { title: string }) => item.title === title);
+  expect(row.hasNote).toBe(true);
+  expect(JSON.stringify(row)).not.toContain('8,5');
+  expect((await page.request.put(`/api/families/${FAMILY_A}/activities/${row.id}/note`,
+    { data: { note: 'Sin token' } })).status()).toBe(403);
+  expect((await page.request.get(`/api/families/${FAMILY_B}/activities/${row.id}/note`)).status()).toBe(404);
+
+  // Two-step delete removes the exam and its note.
+  await reloaded.getByRole('button', { name: `Eliminar actividad ${title}`, exact: true }).click();
+  await reloaded.getByRole('button', { name: 'Confirmar borrado' }).click();
+  await expect(page.getByRole('region', { name: 'Actividades guardadas' }).getByRole('article')
+    .filter({ hasText: title })).toHaveCount(0);
+  expect((await page.request.get(`/api/families/${FAMILY_A}/activities/${row.id}/note`)).status()).toBe(404);
+});
+
 test('SPEC-029: student practises a validated topic and sees formative feedback; unvalidated is refused', async ({ page, browser }) => {
   const n = 200 + Math.floor(Math.random() * 700);
   await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');

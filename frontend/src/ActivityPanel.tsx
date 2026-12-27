@@ -4,7 +4,11 @@ import { WeeklyPlanPanel } from './WeeklyPlanPanel';
 import type { FamilyContext } from './families';
 import { activeSubjects, activeTopics, getCurriculum, type Curriculum } from './curriculum';
 import { listDemoStudents, type DemoStudent } from './demo-students';
-import { addActivity, listActivities, setActivityStatus, type Activity } from './activities';
+import {
+  addActivity, deleteActivity, editActivity, getActivityNote, listActivities, saveActivityNote, setActivityStatus,
+  type Activity,
+} from './activities';
+import { ActivityItem } from './ActivityItem';
 
 const empty: Curriculum = { courses: [], subjects: [], topics: [], enrollments: [] };
 
@@ -17,6 +21,7 @@ export function ActivityPanel({ families, catalogVersion = 0 }:
   const [catalog, setCatalog] = React.useState<Curriculum>(empty);
   const [students, setStudents] = React.useState<DemoStudent[]>([]);
   const [activities, setActivities] = React.useState<Activity[]>([]);
+  const [notes, setNotes] = React.useState<Record<string, string | null>>({});
   const [subjectId, setSubjectId] = React.useState('');
   const [studentId, setStudentId] = React.useState('');
   const [topicId, setTopicId] = React.useState('');
@@ -30,12 +35,22 @@ export function ActivityPanel({ families, catalogVersion = 0 }:
   const selectionRef = React.useRef({ subject: '', topic: '' });
   selectionRef.current = { subject: subjectId, topic: topicId };
 
+  // SPEC-027: decrypted notes are fetched one by one; an unreadable note shows as unavailable.
+  async function refresh(family: string, saved?: Activity[]) {
+    const rows = saved ?? await listActivities(family);
+    setActivities(rows);
+    const read = await Promise.all(rows.filter(row => row.hasNote).map(row =>
+      getActivityNote(family, row.id).then(text => [row.id, text] as const, () => [row.id, null] as const)));
+    if (familyRef.current === family) setNotes(Object.fromEntries(read));
+  }
+
   async function load(family: string) {
     setLoaded(false);
     setError('');
     setNotice('');
     setCatalog(empty);
     setActivities([]);
+    setNotes({});
     setStudents([]);
     if (!family) return;
     try {
@@ -44,7 +59,7 @@ export function ActivityPanel({ families, catalogVersion = 0 }:
       ]);
       setCatalog(curriculum);
       setStudents(demos);
-      setActivities(saved);
+      await refresh(family, saved);
       setLoaded(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron cargar las actividades.');
@@ -77,7 +92,7 @@ export function ActivityPanel({ families, catalogVersion = 0 }:
     setNotice('');
     try {
       await addActivity(familyId, { subjectId, studentId, kind, title: title.trim(), dueDate, topicId: topicId || null });
-      setActivities(await listActivities(familyId));
+      await refresh(familyId);
       setTitle('');
       setNotice('Actividad guardada correctamente.');
     } catch (cause) {
@@ -87,17 +102,20 @@ export function ActivityPanel({ families, catalogVersion = 0 }:
     }
   }
 
-  async function change(activity: Activity) {
-    if (busy) return;
+  /** Runs one mutation, then rereads activities and notes from the API. True on success. */
+  async function run(action: () => Promise<void>, done: string): Promise<boolean> {
+    if (busy || !familyId) return false;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await setActivityStatus(familyId, activity.id, activity.status === 'pending' ? 'completed' : 'pending');
-      setActivities(await listActivities(familyId));
-      setNotice('Estado de actividad actualizado.');
+      await action();
+      await refresh(familyId);
+      setNotice(done);
+      return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo actualizar el estado.');
+      setError(cause instanceof Error ? cause.message : 'No se pudo actualizar la actividad.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -170,20 +188,19 @@ export function ActivityPanel({ families, catalogVersion = 0 }:
       <section aria-label="Actividades guardadas">
         <h3>Actividades guardadas</h3>
         {activities.length === 0 && <p>No hay actividades todavía.</p>}
-        {activities.map(activity => <article className="activity" key={activity.id}>
-          <div className="activity-details">
-            <b>{activity.title}</b>
-            <span>{activity.kind === 'exam' ? 'Examen' : 'Deberes'} · {activity.dueDate}</span>
+        {activities.map(activity => <ActivityItem key={activity.id} activity={activity} busy={busy}
+          note={notes[activity.id]}
+          details={<>
             <span>{catalog.subjects.find(item => item.id === activity.subjectId)?.name ?? 'Asignatura'}
               {' · '}{students.find(item => item.studentId === activity.studentId)?.alias ?? 'Demo'}</span>
             {activity.topicId && <span>Tema: {topicLabel(activity.topicId)}</span>}
-            <span>{activity.status === 'completed' ? 'Realizada' : 'Pendiente'}</span>
-          </div>
-          <button className="button secondary" type="button" disabled={busy}
-            onClick={() => { void change(activity); }}>
-            {activity.status === 'completed' ? 'Marcar pendiente' : 'Marcar realizada'}
-          </button>
-        </article>)}
+          </>}
+          onToggle={() => { void run(() => setActivityStatus(familyId, activity.id,
+            activity.status === 'pending' ? 'completed' : 'pending'), 'Estado de actividad actualizado.'); }}
+          onEdit={edit => run(() => editActivity(familyId, activity.id, edit), 'Actividad actualizada.')}
+          onSaveNote={note => run(() => saveActivityNote(familyId, activity.id, note), 'Nota guardada cifrada.')}
+          onDelete={() => run(() => deleteActivity(familyId, activity.id), 'Actividad eliminada.')}
+        />)}
       </section>
       <WeeklyPlanPanel familyId={familyId} students={students} />
       <TutorPanel key={familyId} familyId={familyId} />

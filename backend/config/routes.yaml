@@ -120,7 +120,16 @@ api_activities_collection:
 api_activity_status:
   path: /api/families/{familyId}/activities/{activityId}
   controller: AcademIA\Http\ActivitiesController
-  methods: [PATCH]
+  methods: [PATCH, DELETE]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    activityId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+# SPEC-027: encrypted guardian note of one activity.
+api_activity_note:
+  path: /api/families/{familyId}/activities/{activityId}/note
+  controller: AcademIA\Http\ActivityNoteController
+  methods: [GET, PUT]
   requirements:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     activityId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'

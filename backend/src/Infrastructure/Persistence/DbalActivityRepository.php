@@ -29,11 +29,19 @@ final readonly class DbalActivityRepository implements ActivityRepository
             return null;
         }
 
-        return $this->db->fetchAllAssociative(
+        // SPEC-027: only whether a note exists; its ciphertext is never read here.
+        $rows = $this->db->fetchAllAssociative(
             'SELECT a.id, a.subject_id AS "subjectId", a.student_id AS "studentId", a.topic_id AS "topicId",
-                    a.kind, a.title, a.due_date::text AS "dueDate", a.status
+                    a.kind, a.title, a.due_date::text AS "dueDate", a.status,
+                    EXISTS (SELECT 1 FROM study_private_note n
+                            WHERE n.family_id=a.family_id AND n.activity_id=a.id)::int AS "hasNote"
              FROM study_activity a WHERE a.family_id=:family ORDER BY a.due_date, a.id',
             ['family' => $familyId],
+        );
+
+        return array_map(
+            static fn (array $row): array => array_replace($row, ['hasNote' => (int) $row['hasNote'] === 1]),
+            $rows,
         );
     }
 
@@ -107,6 +115,47 @@ final readonly class DbalActivityRepository implements ActivityRepository
                 ],
             );
             return $updated === 1 ? true : null;
+        });
+    }
+
+    public function update(string $actorId, string $familyId, string $activityId, array $changes): ?bool
+    {
+        // Column names come from this fixed map, never from the request.
+        $sets = [];
+        $params = ['id' => $activityId, 'family' => $familyId];
+        foreach (['title' => 'title', 'dueDate' => 'due_date'] as $key => $column) {
+            if (array_key_exists($key, $changes)) {
+                $sets[] = "$column=:$key";
+                $params[$key] = $changes[$key];
+            }
+        }
+        if ($sets === []) {
+            return null;
+        }
+
+        return $this->mutate($actorId, $familyId, static fn (Connection $db): int => (int) $db->executeStatement(
+            'UPDATE study_activity SET ' . implode(', ', $sets) . ' WHERE id=:id AND family_id=:family', $params,
+        ));
+    }
+
+    public function delete(string $actorId, string $familyId, string $activityId): ?bool
+    {
+        return $this->mutate($actorId, $familyId, static fn (Connection $db): int => (int) $db->executeStatement(
+            'DELETE FROM study_activity WHERE id=:id AND family_id=:family',
+            ['id' => $activityId, 'family' => $familyId],
+        ));
+    }
+
+    /** Locks the family row, rechecks the guardian and runs one single-row statement. */
+    private function mutate(string $actorId, string $familyId, callable $statement): ?bool
+    {
+        return $this->db->transactional(function (Connection $db) use ($actorId, $familyId, $statement): ?bool {
+            if ($db->fetchOne('SELECT id FROM family WHERE id=:family FOR UPDATE', ['family' => $familyId]) === false
+                || !$this->authorized($db, $actorId, $familyId)) {
+                return null;
+            }
+
+            return $statement($db) === 1 ? true : null;
         });
     }
 }

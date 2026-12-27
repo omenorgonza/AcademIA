@@ -10,9 +10,9 @@ use Doctrine\DBAL\Connection;
 use InvalidArgumentException;
 
 /**
- * Internal-only encrypted note store for synthetic activities.
+ * Encrypted guardian note store for synthetic activities (SPEC-023-B, exposed by SPEC-027).
  * Permission checks happen before encryption/decryption. Only ciphertext is persisted.
- * No public API, students or real-minor data allowed.
+ * No student access and no real-minor data allowed.
  */
 final readonly class DbalAcademicNoteRepository implements AcademicNoteRepository
 {

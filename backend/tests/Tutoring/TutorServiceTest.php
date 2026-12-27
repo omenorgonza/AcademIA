@@ -26,6 +26,8 @@ final class TutorServiceTest extends TestCase
             }
             public function create(string $actorId, string $familyId, array $payload): ?string { return null; }
             public function changeStatus(string $actorId, string $familyId, string $activityId, string $status): ?bool { return null; }
+            public function update(string $actorId, string $familyId, string $activityId, array $changes): ?bool { return null; }
+            public function delete(string $actorId, string $familyId, string $activityId): ?bool { return null; }
         };
 
         $quota = new class($capacity) implements TutorQuota {
