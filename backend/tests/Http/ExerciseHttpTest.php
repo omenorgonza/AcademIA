@@ -108,7 +108,9 @@ final class ExerciseHttpTest extends TestCase
         $seen = $this->http($guardian, 'GET', '/api/families/' . self::F1 . '/demo-students/' . self::S1 . '/exercises');
         self::assertSame(200, $seen->getStatusCode());
         self::assertSame(self::ANSWER, self::decoded($seen)['exercises'][0]['answer']);
-        self::assertSame('private, no-store', $seen->headers->get('Cache-Control'));
+        // The session listener adds max-age=0/must-revalidate; what matters is private and no-store.
+        self::assertTrue($seen->headers->hasCacheControlDirective('no-store'));
+        self::assertTrue($seen->headers->hasCacheControlDirective('private'));
         $other = $this->guardianJar('spec029-g2@example.invalid');
         foreach ([[$other, self::F1, self::S1], [$other, self::F2, self::S1], [$guardian, self::F1, self::S3],
             [$guardian, self::F2, self::S3]] as [$jar, $family, $profile]) {
@@ -137,7 +139,8 @@ final class ExerciseHttpTest extends TestCase
     {
         $guardian = $this->guardianJar('spec029-g1@example.invalid');
         $this->validate($guardian, self::TOPIC, true);
-        $id = $this->propose($this->studentJar($guardian, self::S1), self::TOPIC);
+        $owner = $this->studentJar($guardian, self::S1);
+        $id = $this->propose($owner, self::TOPIC);
 
         $sibling = $this->studentJar($guardian, self::S2);
         self::assertSame([], self::decoded($this->http($sibling, 'GET', '/api/student/exercises'))['exercises']);

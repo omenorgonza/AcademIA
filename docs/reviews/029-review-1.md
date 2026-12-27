@@ -25,6 +25,7 @@ Migración `Version202612270016.sql`; dominio `AcademIA\Exercises` (puerto `Exer
 7. **Fugas en la corrección.** Las explicaciones son textos fijos con recuentos; nunca repiten la respuesta del alumno (probado). El cliente rechaza filas con campos inesperados.
 8. **Colisiones con TestCase.** Auxiliares: `service`, `explodingProvider`, `stubProvider`, `http`, `guardianJar`, `studentJar`, `csrfHeader`, `decoded`, `propose`, `validate`, `rows`, `assertLimit`, `seedFixtures`, `removeFixtures`. No hay `name`, `run`, `count`, `getName` ni `setUp` sin `parent` problemático.
 9. **Regresión SPEC-028.** La lista de denegación del alumno incluye `PATCH … topic {validated}` y `GET …/demo-students/{s}/exercises`; la instantánea de filas incluye `study_exercise`.
+10. **Fallo de CI en el primer intento (`ExerciseHttpTest`).** (a) El listener de sesión de Symfony añade `max-age=0, must-revalidate` a las respuestas con sesión, así que la prueba exigía la cadena exacta `private, no-store`. Ahora comprueba las directivas `private` y `no-store` con `hasCacheControlDirective`; el controlador no cambia. (b) En la línea 140 se pasaba el resultado de `studentJar()` por referencia a `propose()` (aviso «Only variables should be passed by reference»); ahora se guarda antes en `$owner`.
 
 ## Privacidad de menores
 Solo perfiles `Demo N`; respuesta y corrección cifradas con contexto familia+alumno+campo; `no-store`; nada en logs; familia y alumno derivados de la cuenta; todo tras `ACADEMIA_ALLOW_SYNTHETIC_STUDENTS=yes`. Fixtures con `example.invalid`.
