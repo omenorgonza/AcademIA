@@ -42,7 +42,7 @@ function DemoDashboard({ role, onExit }: { role: PreviewRole; onExit: () => void
       <header className="app-header">
         <div>
           <p className="eyebrow">AcademIA · Vista ilustrativa</p>
-          <h1>{studentMode ? 'Tu plan de hoy' : 'Seguimiento familiar'}</h1>
+          <h1 tabIndex={-1}>{studentMode ? 'Tu plan de hoy' : 'Seguimiento familiar'}</h1>
           <p>{studentMode ? 'Una sesión a la vez, a tu ritmo.' : 'Una vista clara de tareas y próximas entregas.'}</p>
         </div>
         <button className="button secondary" type="button" onClick={onExit}>Salir de la demo</button>
@@ -52,7 +52,7 @@ function DemoDashboard({ role, onExit }: { role: PreviewRole; onExit: () => void
         <strong>Demostración con datos ficticios.</strong> Esta vista no está vinculada a ningún alumno, cuenta o permiso real.
       </div>
 
-      <div className="role-tabs" aria-label="Vistas de demostración">
+      <div className="role-tabs">
         <span>{studentMode ? 'Vista del alumno · 2.º ESO' : 'Vista del tutor · 2.º ESO'}</span>
       </div>
 
@@ -318,7 +318,7 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <main className="layout">
       <header className="app-header">
-        <div><p className="eyebrow">AcademIA · Sesión verificada</p><h1>Sesión iniciada</h1></div>
+        <div><p className="eyebrow">AcademIA · Sesión verificada</p><h1 tabIndex={-1}>Sesión iniciada</h1></div>
         <button className="button secondary" type="button" onClick={logout} disabled={busy}>
           {busy ? 'Saliendo…' : 'Cerrar sesión'}
         </button>
@@ -425,7 +425,7 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
               </form>
               <div className="activities">
                 {demoStudents.map(student =>
-                  <article className="activity activity-managed" key={student.studentId}>
+                  <article className="activity activity-managed" key={student.studentId} aria-label={student.alias}>
                     <span className="activity-details"><b>{student.alias}</b><span>Datos exclusivamente ficticios</span></span>
                     <StudentAccessControls familyId={demoFamily} studentId={student.studentId}/>
                     <StudentProgressPanel familyId={demoFamily} studentId={student.studentId} alias={student.alias}/>
@@ -475,6 +475,10 @@ function App() {
     return () => abort.abort();
   }, [retry]);
 
+  React.useLayoutEffect(() => {
+    if (!loading) document.querySelector<HTMLElement>('main h1')?.focus();
+  }, [loading, session, preview]);
+
   if (loading) {
     return <main className="layout"><p role="status">Comprobando sesión con AcademIA…</p></main>;
   }
@@ -490,7 +494,7 @@ function App() {
   }
 
   if (error) {
-    return <main className="layout"><h1>Conexión no disponible</h1><p role="alert">{error}</p>
+    return <main className="layout"><h1 tabIndex={-1}>Conexión no disponible</h1><p role="alert">{error}</p>
       <button className="button primary" type="button" onClick={() => setRetry(previous => previous + 1)}>Reintentar</button>
       <p className="muted">La sesión no se puede verificar. Puedes explorar únicamente las vistas con datos ficticios:</p>
       <div className="demo-actions">
@@ -503,7 +507,7 @@ function App() {
   return (
     <main className="layout landing">
       <header className="app-header">
-        <div><p className="eyebrow">AcademIA</p><h1>Aprender con un plan claro.</h1>
+        <div><p className="eyebrow">AcademIA</p><h1 tabIndex={-1}>Aprender con un plan claro.</h1>
           <p>Una plataforma familiar de apoyo al estudio, paso a paso.</p></div>
         <span className="pill">Prototipo</span>
       </header>

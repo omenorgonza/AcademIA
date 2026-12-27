@@ -43,8 +43,8 @@ export function StudentProgressPanel({ familyId, studentId, alias }: Props) {
   }
 
   return <div className="activity-form">
-    <button className="button secondary" type="button" disabled={busy} aria-expanded={open}
-      onClick={() => { const next = !open; setOpen(next); if (next) void run(() => Promise.resolve()); }}>
+    <button className="button secondary" type="button" aria-disabled={busy} aria-expanded={open}
+      onClick={() => { if (busy) return; const next = !open; setOpen(next); if (next) void run(() => Promise.resolve()); }}>
       {open ? `Ocultar progreso de ${alias}` : `Ver progreso de ${alias}`}
     </button>
     {open && <section aria-label={`Progreso de ${alias}`}>
@@ -77,7 +77,7 @@ function ReviewItem({ exercise, busy, onReview }: ItemProps) {
           {item.met ? '✔ Conseguido' : '✎ Por mejorar'}: {item.explanation}
         </li>)}
       </ul>
-      {exercise.review ? <span>{decisionLabel(exercise.review.decision)}</span> : <span>Sin revisar</span>}
+      <span role="status">{exercise.review ? decisionLabel(exercise.review.decision) : 'Sin revisar'}</span>
       {exercise.reviews.length > 0 && <ol aria-label="Historial de revisiones">
         {exercise.reviews.map((entry, index) => <li key={index}>
           {entry.reviewedAt} · {entry.reviewer ?? 'cuenta eliminada'} · {decisionLabel(entry.decision)}

@@ -92,7 +92,7 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
   return <main className="layout">
     <header className="app-header">
       <div><p className="eyebrow">AcademIA · Sesión de alumno</p>
-        <h1>{overview ? `Hola, ${overview.alias}` : 'Tu espacio'}</h1></div>
+        <h1 tabIndex={-1} aria-live="polite">{overview ? `Hola, ${overview.alias}` : 'Tu espacio'}</h1></div>
       <button className="button secondary" type="button" onClick={() => { void logout(); }}>Cerrar sesión</button>
     </header>
     <div className="notice">Perfil ficticio de demostración. Solo ves tu plan, tus deberes y tus ejercicios.</div>
@@ -109,14 +109,14 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
     <section aria-labelledby="student-activities-heading">
       <h2 id="student-activities-heading">Tus deberes y exámenes</h2>
       {overview?.activities.length === 0 && <p>No tienes actividades.</p>}
-      {overview?.activities.map(activity => <article className="activity" key={activity.id}>
+      {overview?.activities.map(activity => <article className="activity" key={activity.id} aria-label={activity.title}>
         <span className="activity-details">
           <b>{activity.title}</b>
           <span>{activity.kind === 'exam' ? 'Examen' : 'Deber'} · {activity.dueDate}</span>
         </span>
         <span className="right">
-          <em>{activity.status === 'completed' ? 'Hecho' : 'Pendiente'}</em>
-          {activity.kind === 'assignment' && <button className="button secondary" type="button" disabled={busy}
+          <span role="status"><em>{activity.status === 'completed' ? 'Hecho' : 'Pendiente'}</em></span>
+          {activity.kind === 'assignment' && <button className="button secondary" type="button" aria-disabled={busy}
             onClick={() => { void toggle(activity.id, activity.status === 'completed' ? 'pending' : 'completed'); }}>
             {activity.status === 'completed' ? 'Marcar pendiente' : 'Marcar como hecho'}
           </button>}

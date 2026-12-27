@@ -22,13 +22,22 @@ export function StudentExercises({ onChange }: { onChange?: () => void }) {
     reload().catch(cause => setError(cause instanceof Error ? cause.message : 'No se pudieron cargar tus ejercicios.'));
   }, [reload]);
 
-  async function run(action: () => Promise<unknown>) {
+  const [focusId, setFocusId] = React.useState('');
+  React.useLayoutEffect(() => {
+    if (focusId && !busy) {
+      document.getElementById(focusId)?.focus();
+      setFocusId('');
+    }
+  }, [focusId, busy]);
+
+  async function run(action: () => Promise<string>) {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await action();
+      const target = await action();
       await reload();
+      setFocusId(target);
       onChange?.();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se ha podido completar la acción.');
@@ -41,7 +50,7 @@ export function StudentExercises({ onChange }: { onChange?: () => void }) {
     <h2 id="student-exercises-heading">Practicar</h2>
     <p>Solo aparecen los temas que tu tutor ha marcado como impartidos y validados. La corrección te explica qué mejorar; no es una nota.</p>
     {error && <p role="alert" className="error-message">{error}</p>}
-    <form onSubmit={event => { event.preventDefault(); void run(() => requestExercise(topicId)); }}>
+    <form onSubmit={event => { event.preventDefault(); void run(async () => `answer-${await requestExercise(topicId)}`); }}>
       <label htmlFor="practice-topic">Tema para practicar</label>
       <select id="practice-topic" value={topicId} required disabled={busy} onChange={event => setTopicId(event.target.value)}>
         <option value="">Selecciona un tema</option>
@@ -51,13 +60,16 @@ export function StudentExercises({ onChange }: { onChange?: () => void }) {
     </form>
     {topics.length === 0 && <p>Todavía no hay temas validados para practicar.</p>}
     {exercises.map(exercise => <article className="activity" key={exercise.id} aria-label={`Ejercicio de ${exercise.topicName}`}>
-      <span className="activity-details">
+      <div className="activity-details">
         <b>{exercise.topicName}</b>
         <span>{exercise.prompt}</span>
         <span>Pista: {exercise.hint}</span>
         {exercise.status === 'proposed' && <form onSubmit={event => {
           event.preventDefault();
-          void run(() => answerExercise(exercise.id, drafts[exercise.id] ?? ''));
+          void run(async () => {
+            await answerExercise(exercise.id, drafts[exercise.id] ?? '');
+            return `feedback-${exercise.id}`;
+          });
         }}>
           <label htmlFor={`answer-${exercise.id}`}>Tu respuesta</label>
           <textarea id={`answer-${exercise.id}`} maxLength={MAX_ANSWER} required disabled={busy} rows={4}
@@ -68,7 +80,7 @@ export function StudentExercises({ onChange }: { onChange?: () => void }) {
         {exercise.status === 'voided' && <span>Ejercicio anulado: el tema ya no está validado o ha cambiado. Pide uno nuevo cuando vuelva a estar disponible.</span>}
         {exercise.feedback && <>
           <span>Tu respuesta: {exercise.answer}</span>
-          <b>Corrección formativa</b>
+          <h3 id={`feedback-${exercise.id}`} tabIndex={-1}>Corrección formativa</h3>
           <ul aria-label="Criterios de la corrección">
             {exercise.feedback.criteria.map(item => <li key={item.criterion}>
               {item.met ? '✔ Conseguido' : '✎ Por mejorar'}: {item.explanation}
@@ -83,7 +95,7 @@ export function StudentExercises({ onChange }: { onChange?: () => void }) {
             : 'Tu tutor ha anulado esta corrección automática.'}
           {exercise.review.comment && ` Comentario del tutor: ${exercise.review.comment}`}
         </span>}
-      </span>
+      </div>
     </article>)}
   </section>;
 }

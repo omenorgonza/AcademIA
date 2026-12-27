@@ -5,11 +5,16 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 8_000 },
   fullyParallel: false,
+  // Both projects share the disposable database.
+  workers: 1,
+  projects: [
+    { name: 'desktop', use: devices['Desktop Chrome'] },
+    { name: 'mobile', use: devices['Pixel 5'], grep: /@mobile/ },
+  ],
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : 'list',
   use: {
-    ...devices['Desktop Chrome'],
     baseURL: 'http://127.0.0.1:5173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
