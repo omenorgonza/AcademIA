@@ -696,3 +696,92 @@ test('SPEC-029: student practises a validated topic and sees formative feedback;
     await studentContext.close();
   }
 });
+
+test('SPEC-030: guardian sees progress and overrides a correction; the student sees updated progress', async ({ page, browser }) => {
+  const n = 200 + Math.floor(Math.random() * 700);
+  const comment = `Revisión ${n}: buen ejemplo, pero explica qué se mantiene constante.`;
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  async function post(csrfPath: string, path: string, data?: Record<string, unknown>) {
+    const token = (await (await page.request.get(csrfPath)).json()).token;
+    const response = await page.request.post(path, { headers: { 'X-Academia-CSRF': token }, data });
+    expect(response.status()).toBe(201);
+    return response.json();
+  }
+  const catalog = `/api/families/${FAMILY_A}/curriculum`;
+  const { studentId } = await post('/api/auth/demo-student-csrf', `/api/families/${FAMILY_A}/demo-students`,
+    { alias: `Demo ${n}`, acknowledged: true });
+  const course = await post('/api/auth/curriculum-csrf', `${catalog}/course`, { name: `Curso SPEC30 ${n}` });
+  const subject = await post('/api/auth/curriculum-csrf', `${catalog}/subject`, { courseId: course.id, name: `Mates SPEC30 ${n}` });
+  const topic = await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Proporciones ${n}` });
+  await post('/api/auth/curriculum-csrf', `${catalog}/enrollment`, { subjectId: subject.id, studentId });
+  const validateToken = (await (await page.request.get('/api/auth/curriculum-csrf')).json()).token;
+  expect((await page.request.patch(`${catalog}/topic/${topic.id}`, {
+    headers: { 'X-Academia-CSRF': validateToken }, data: { validated: true },
+  })).status()).toBe(200);
+  const { code } = await post('/api/auth/student-access-csrf', `/api/families/${FAMILY_A}/demo-students/${studentId}/access`);
+  const progressPath = `/api/families/${FAMILY_A}/demo-students/${studentId}/progress`;
+
+  const studentContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' });
+  try {
+    // The student answers one exercise and sees the automatic correction counted in their progress.
+    const student = await studentContext.newPage();
+    await student.goto('/');
+    await student.getByLabel('Código de acceso del alumno').fill(code);
+    await student.getByRole('button', { name: 'Entrar como alumno' }).click();
+    await expect(student.getByRole('heading', { name: `Hola, Demo ${n}` })).toBeVisible();
+    const practice = student.getByRole('region', { name: 'Practicar' });
+    await practice.getByLabel('Tema para practicar').selectOption({ label: `Mates SPEC30 ${n} · Proporciones ${n}` });
+    await practice.getByRole('button', { name: 'Pedir ejercicio' }).click();
+    const exercise = practice.getByRole('article', { name: `Ejercicio de Proporciones ${n}` });
+    await exercise.getByLabel('Tu respuesta').fill(
+      'Una proporción compara dos cantidades que cambian a la vez. Por ejemplo, 2 lápices cuestan 4 euros y 4 lápices cuestan 8.');
+    await exercise.getByRole('button', { name: 'Enviar respuesta' }).click();
+    await expect(exercise.getByText('Corrección formativa')).toBeVisible();
+    const own = student.getByRole('group', { name: 'Resumen de tu progreso' });
+    await expect(own).toContainText('Ejercicios respondidos: 1');
+    await expect(own).toContainText('Criterios conseguidos: 3 de 3 criterios');
+    await expect(own).toContainText('Correcciones revisadas por el tutor: 0');
+    await expect(own).not.toContainText('nota del tutor');
+
+    // The student cannot read the guardian view nor review; the guardian route needs its CSRF token.
+    expect((await student.request.get(progressPath)).status()).toBe(404);
+    expect((await page.request.get(`/api/families/${FAMILY_B}/demo-students/${studentId}/progress`)).status()).toBe(404);
+    const listed = await (await page.request.get(`/api/families/${FAMILY_A}/demo-students/${studentId}/exercises`)).json();
+    const reviewPath = `/api/families/${FAMILY_A}/demo-students/${studentId}/exercises/${listed.exercises[0].id}/review`;
+    expect((await page.request.post(reviewPath, { data: { decision: 'confirmed' } })).status()).toBe(403);
+
+    // The guardian opens the progress of the profile in React and overrides the correction.
+    await page.getByLabel('Familia para pruebas').selectOption(FAMILY_A);
+    const demo = page.getByRole('region', { name: 'Perfiles de alumnos ficticios (desarrollo)' })
+      .getByRole('article').filter({ hasText: `Demo ${n}` }).first();
+    await demo.getByRole('button', { name: `Ver progreso de Demo ${n}`, exact: true }).click();
+    const summary = demo.getByRole('group', { name: `Resumen de Demo ${n}` });
+    await expect(summary).toContainText('Ejercicios respondidos: 1');
+    await expect(summary).toContainText('Criterios conseguidos: 3 de 3 criterios');
+    await expect(summary).toContainText('Actividades con nota del tutor: 0');
+    const review = demo.getByRole('article', { name: `Revisión de Proporciones ${n}` });
+    await expect(review.getByText('Sin revisar')).toBeVisible();
+    await review.getByLabel('Decisión de la revisión').selectOption('overridden');
+    await review.getByLabel('Comentario para el alumno (se guarda cifrado)').fill(comment);
+    await review.getByRole('button', { name: 'Guardar revisión' }).click();
+    const history = review.getByRole('list', { name: 'Historial de revisiones' });
+    await expect(history.getByRole('listitem')).toHaveCount(1);
+    await expect(history).toContainText('e2e-guardian@example.invalid');
+    await expect(history).toContainText(comment);
+    await expect(summary).toContainText('anuladas por el tutor: 1');
+    await expect(summary).toContainText('Criterios conseguidos: sin criterios');
+
+    // After a reload the student sees the tutor's decision and the updated progress, without the reviewer.
+    await student.reload();
+    const updated = practice.getByRole('article', { name: `Ejercicio de Proporciones ${n}` });
+    const note = updated.getByRole('note', { name: 'Revisión del tutor' });
+    await expect(note).toContainText('Tu tutor ha anulado esta corrección automática.');
+    await expect(note).toContainText(comment);
+    await expect(student.getByText('e2e-guardian@example.invalid')).toHaveCount(0);
+    await expect(own).toContainText('Correcciones revisadas por el tutor: 1 · anuladas por el tutor: 1');
+    await expect(own).toContainText('Criterios conseguidos: sin criterios');
+  } finally {
+    await studentContext.close();
+  }
+});

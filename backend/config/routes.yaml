@@ -215,6 +215,38 @@ api_guardian_exercises:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 
+# SPEC-030: progress summary and guardian review of automatic corrections.
+api_progress_csrf:
+  path: /api/auth/progress-csrf
+  controller: AcademIA\Http\SessionCsrfTokenController
+  methods: [GET]
+  defaults: { sessionKey: academia.progress_csrf }
+
+api_student_progress:
+  path: /api/student/progress
+  controller: AcademIA\Http\ProgressController
+  methods: [GET]
+  defaults: { view: student }
+
+api_guardian_progress:
+  path: /api/families/{familyId}/demo-students/{studentId}/progress
+  controller: AcademIA\Http\ProgressController
+  methods: [GET]
+  defaults: { view: guardian }
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_guardian_exercise_review:
+  path: /api/families/{familyId}/demo-students/{studentId}/exercises/{exerciseId}/review
+  controller: AcademIA\Http\ProgressController
+  methods: [POST]
+  defaults: { view: review }
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    exerciseId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
 api_student_activity:
   path: /api/student/activities/{activityId}
   controller: AcademIA\Http\StudentSessionController

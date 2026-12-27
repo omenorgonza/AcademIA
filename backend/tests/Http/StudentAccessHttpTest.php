@@ -147,6 +147,9 @@ final class StudentAccessHttpTest extends TestCase
                 ['PATCH', "/api/families/$f/curriculum/subject/$subject", ['name' => 'Intrusa']],
                 ['PATCH', "/api/families/$f/curriculum/topic/$subject", ['validated' => true]],
                 ['GET', "/api/families/$f/demo-students/$s1/exercises", null],
+                ['GET', '/api/auth/progress-csrf', null],
+                ['GET', "/api/families/$f/demo-students/$s1/progress", null],
+                ['POST', "/api/families/$f/demo-students/$s1/exercises/" . self::OWN . '/review', ['decision' => 'confirmed']],
                 ['DELETE', "/api/families/$f/curriculum/subject/$subject", null],
                 ['GET', "/api/families/$f/activities", null],
                 ['POST', "/api/families/$f/activities", ['subjectId' => $subject, 'studentId' => $s1,
@@ -353,7 +356,7 @@ final class StudentAccessHttpTest extends TestCase
         $snapshot = ['family' => (int) $this->db->fetchOne('SELECT count(*) FROM family')];
         foreach (['family_membership', 'student_profile', 'demo_student_registration', 'guardian_invitation',
             'study_course', 'study_subject', 'study_topic', 'study_enrollment', 'study_activity',
-            'study_private_note', 'student_access_code', 'tutor_daily_usage', 'study_exercise'] as $table) {
+            'study_private_note', 'student_access_code', 'tutor_daily_usage', 'study_exercise', 'study_exercise_review'] as $table) {
             $snapshot[$table] = (int) $this->db->fetchOne(
                 "SELECT count(*) FROM $table WHERE family_id IN (?, ?)", [self::F1, self::F2],
             );

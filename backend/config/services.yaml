@@ -136,3 +136,9 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalExerciseAllowance
 
   AcademIA\Exercises\ExerciseService: ~
+
+  # SPEC-030: progress summary and append-only guardian reviews (comment encrypted).
+  AcademIA\Progress\ProgressRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalProgressRepository
+
+  AcademIA\Progress\ProgressService: ~
