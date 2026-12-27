@@ -53,6 +53,8 @@ final class OllamaTutorProviderTest extends TestCase
             self::ollamaBody(['explanation' => "x\x00hidden", 'exercise' => 'y', 'hint' => 'z']),
             self::ollamaBody(['explanation' => str_repeat('a', 1001), 'exercise' => 'y', 'hint' => 'z']),
             self::ollamaBody(['explanation' => ['nested'], 'exercise' => 'y', 'hint' => 'z']),
+            self::ollamaBody(['explanation' => 'x', 'exercise' => 'y', 'hint' => 'z'], ['remote_model' => 'gpt-oss:120b']),
+            self::ollamaBody(['explanation' => 'x', 'exercise' => 'y', 'hint' => 'z'], ['remote_host' => 'https://ollama.example.invalid']),
         ];
         $offline = (new OfflineDemoTutorProvider())->explain('equations', 'secondary');
         foreach ($bad as $body) {
@@ -142,7 +144,10 @@ final class OllamaTutorProviderTest extends TestCase
 
     public function testRejectsUnsafeModelNamesAndOutOfVocabularyInput(): void
     {
-        foreach (['', 'Llama', 'model with spaces', '../model', str_repeat('a', 60)] as $model) {
+        foreach ([
+            '', 'Llama', 'model with spaces', '../model', str_repeat('a', 60),
+            'gpt-oss:120b-cloud', 'qwen3-coder:480b-cloud', 'glm-4.6:cloud', 'cloud-model', 'user/model',
+        ] as $model) {
             try {
                 new OllamaTutorProvider('http://127.0.0.1:11434', $model, new FakeLocalHttp([]), new FakeCircuit(),
                     new FakeLeases(), new FakeProbes(false), new OfflineDemoTutorProvider());
@@ -161,8 +166,8 @@ final class OllamaTutorProviderTest extends TestCase
         return new OllamaTutorProvider($url, 'llama3.2:3b', $http, $circuit, $leases, new FakeProbes(false), new OfflineDemoTutorProvider());
     }
 
-    private static function ollamaBody(array $answer): string
+    private static function ollamaBody(array $answer, array $extra = []): string
     {
-        return json_encode(['model' => 'llama3.2:3b', 'response' => json_encode($answer), 'done' => true], JSON_THROW_ON_ERROR);
+        return json_encode(['model' => 'llama3.2:3b', 'response' => json_encode($answer), 'done' => true] + $extra, JSON_THROW_ON_ERROR);
     }
 }

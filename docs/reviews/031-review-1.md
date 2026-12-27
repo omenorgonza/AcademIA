@@ -10,7 +10,7 @@
 | Criterio | Evidencia en pruebas |
 |---|---|
 | Respuesta válida | `testValidLocalResponseIsReturnedAndReportsSuccess` |
-| Inválida ⇒ offline | `testInvalidResponsesFallBackToOfflineAndCountAsFailures` (9 casos) |
+| Inválida ⇒ offline | `testInvalidResponsesFallBackToOfflineAndCountAsFailures` (11 casos, dos con `remote_*`) |
 | Tiempo agotado ⇒ circuito abierto | `testTimeoutsOpenTheCircuitAndStopFurtherCalls` y `OllamaTutorProviderDbalGatesTest` (circuito PostgreSQL real) |
 | URL no local rechazada | `testRejectsNonLocalUrls` (12 URL) y `TutorProviderSelectorTest` |
 | Sin red en CI | Todas las pruebas usan `FakeLocalHttp`; ningún test instancia `SocketLocalHttpTransport` ni abre sockets. |
@@ -20,10 +20,11 @@
 2. **Ternario con métodos `void`** en `feedback()`: cambiado a `if/else` por claridad.
 3. **Limpieza con `DELETE` en la prueba DB**: sustituida por un `markTestSkipped` si ya hay estado para `ollama-local`, para no arriesgar una violación de FK; todo ocurre dentro de una transacción con `rollBack`.
 4. **Colisiones con `TestCase`**: los auxiliares se llaman `localProvider`, `ollamaBody`, `gatedProvider` y `selector`; ninguno existe en `PHPUnit\Framework\TestCase`.
+5. **Modelos de Ollama Cloud** (bloqueante de la revisión externa): `gpt-oss:120b-cloud` y similares pasaban la expresión regular y Ollama habría reenviado el *prompt* a su nube. Ahora el constructor rechaza cualquier nombre con `cloud` y se descarta la respuesta con `remote_model`/`remote_host`. Pruebas: `testRejectsUnsafeModelNamesAndOutOfVocabularyInput`, `testInvalidResponsesFallBackToOfflineAndCountAsFailures` y `TutorProviderSelectorTest`.
 
 ## Seguridad y privacidad de menores
 - El *prompt* solo contiene el tema y el nivel del vocabulario cerrado; no hay nombres, texto libre ni identificadores de familia o alumno.
-- Solo IP literales de loopback; `localhost` se rechaza para que no dependa de DNS ni de `/etc/hosts`. Sin HTTPS ni redirecciones, así que no hay salida a terceros.
+- Solo IP literales de loopback; `localhost` se rechaza para que no dependa de DNS ni de `/etc/hosts`. Sin HTTPS, redirecciones ni modelos *cloud* de Ollama, así que no hay salida a terceros.
 - Plazo absoluto (8 s) y respuesta máx. 64 KiB; se rechazan cuerpos `chunked` y estados distintos de 200.
 - Doble validación de salida: el adaptador (que usa offline como reserva) y `TutorService` (que sigue lanzando excepción si algo se cuela).
 - Interruptor desactivado por defecto; en producción siempre offline (`testProductionNeverUsesTheLocalModel`).

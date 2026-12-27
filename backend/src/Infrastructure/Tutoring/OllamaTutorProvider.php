@@ -37,7 +37,8 @@ final readonly class OllamaTutorProvider implements TutorProvider
         private float $timeoutSeconds = 8.0,
     ) {
         $this->endpoint = LoopbackEndpoint::fromUrl($baseUrl);
-        if (preg_match('/\A[a-z0-9][a-z0-9._:-]{0,48}\z/D', $model) !== 1) {
+        // "cloud" models (e.g. gpt-oss:120b-cloud) make Ollama forward the prompt to a third party.
+        if (preg_match('/\A[a-z0-9][a-z0-9._:-]{0,48}\z/D', $model) !== 1 || str_contains($model, 'cloud')) {
             throw new InvalidArgumentException('Invalid local model name.');
         }
         if ($timeoutSeconds <= 0 || $timeoutSeconds > 30) {
@@ -92,7 +93,9 @@ final readonly class OllamaTutorProvider implements TutorProvider
 
         try {
             $outer = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
-            if (!is_array($outer) || ($outer['done'] ?? null) !== true || !is_string($outer['response'] ?? null)) {
+            // Ollama adds remote_* fields when a model was served remotely: never accept those.
+            if (!is_array($outer) || ($outer['done'] ?? null) !== true || !is_string($outer['response'] ?? null)
+                || array_key_exists('remote_model', $outer) || array_key_exists('remote_host', $outer)) {
                 return null;
             }
             $inner = json_decode($outer['response'], true, 2, JSON_THROW_ON_ERROR);

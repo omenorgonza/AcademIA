@@ -8,6 +8,7 @@ ollama pull llama3.2          # o el modelo que prefieras
 ollama serve                  # escucha en 127.0.0.1:11434
 ```
 No expongas Ollama en otras interfaces (`OLLAMA_HOST=0.0.0.0`): AcademIA solo acepta `127.0.0.1` o `[::1]`.
+No uses modelos *cloud* (`gpt-oss:120b-cloud`, `…:cloud`): Ollama reenviaría el *prompt* a su nube. AcademIA rechaza cualquier nombre con `cloud` y descarta respuestas con `remote_model`/`remote_host`.
 
 ## Activarlo en AcademIA
 ```bash

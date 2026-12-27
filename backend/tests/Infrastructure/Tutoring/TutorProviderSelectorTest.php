@@ -41,6 +41,12 @@ final class TutorProviderSelectorTest extends TestCase
         } catch (InvalidArgumentException) {
             self::assertTrue(true);
         }
+        try {
+            $this->selector()->choose('dev', 'ollama-local', false, 'gpt-oss:120b-cloud');
+            self::fail('Ollama cloud model accepted.');
+        } catch (InvalidArgumentException) {
+            self::assertTrue(true);
+        }
 
         $this->expectException(InvalidArgumentException::class);
         $this->selector()->choose('dev', 'remote-llm', false, false);
