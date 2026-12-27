@@ -7,6 +7,8 @@ import { acceptGuardianInvitation, issueGuardianInvitation } from './guardian-in
 import { addDemoStudent, deleteDemoStudent, listDemoStudents, type DemoStudent } from './demo-students';
 import { CurriculumPanel } from './CurriculumPanel';
 import { ActivityPanel } from './ActivityPanel';
+import { StudentAccessControls } from './StudentAccessControls';
+import { StudentCodeLogin, StudentHome } from './StudentHome';
 import './styles.css';
 
 type PreviewRole = 'guardian' | 'student';
@@ -411,6 +413,7 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
                 {demoStudents.map(student =>
                   <article className="activity" key={student.studentId}>
                     <span className="activity-details"><b>{student.alias}</b><span>Datos exclusivamente ficticios</span></span>
+                    <StudentAccessControls familyId={demoFamily} studentId={student.studentId}/>
                     <button className="button secondary" type="button" disabled={demoBusy}
                       onClick={() => { void removeDemoStudent(student.studentId); }}>Eliminar</button>
                   </article>)}
@@ -459,7 +462,9 @@ function App() {
   }
 
   if (session) {
-    return <AuthenticatedHome onSignedOut={() => setSession(null)} />;
+    return session.studentAccess
+      ? <StudentHome onSignedOut={() => setSession(null)} />
+      : <AuthenticatedHome onSignedOut={() => setSession(null)} />;
   }
 
   if (preview) {
@@ -486,6 +491,7 @@ function App() {
       </header>
       <div className="landing-grid">
         <LoginPanel onAuthenticated={setSession} />
+        <StudentCodeLogin onAuthenticated={() => setRetry(previous => previous + 1)} />
         <section className="demo-card" aria-labelledby="demo-heading">
           <p className="eyebrow">Descubre el proyecto</p>
           <h2 id="demo-heading">Explorar las vistas de ejemplo</h2>

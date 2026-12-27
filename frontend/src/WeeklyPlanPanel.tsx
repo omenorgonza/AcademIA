@@ -2,7 +2,7 @@ import React from 'react';
 import type { DemoStudent } from './demo-students';
 import { getWeeklyPlan, type WeeklyPlan } from './weekly-plan';
 
-function currentMonday(): string {
+export function currentMonday(): string {
   const today = new Date();
   const monday = new Date(today.getFullYear(), today.getMonth(),
     today.getDate() - ((today.getDay() + 6) % 7));

@@ -57,6 +57,16 @@ services:
 
   AcademIA\Access\DemoStudentService: ~
 
+  AcademIA\Access\StudentAccessRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalStudentAccessRepository
+
+  AcademIA\Access\StudentAccessService: ~
+
+  AcademIA\Access\StudentSessionRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalStudentSessionRepository
+
+  AcademIA\Access\StudentSessionService: ~
+
   AcademIA\Curriculum\CurriculumRepository:
     alias: AcademIA\Infrastructure\Persistence\DbalCurriculumRepository
 

@@ -14,6 +14,7 @@ final readonly class DatabaseUser implements UserInterface, PasswordAuthenticate
         private string $id,
         private string $email,
         private string $passwordHash,
+        private bool $studentAccess = false,
     ) {
     }
 
@@ -29,8 +30,8 @@ final readonly class DatabaseUser implements UserInterface, PasswordAuthenticate
 
     public function getRoles(): array
     {
-        // Authentication alone grants no family, guardian or pupil permissions.
-        return ['ROLE_USER'];
+        // Authentication alone grants no family permissions; ROLE_STUDENT only narrows the session.
+        return $this->studentAccess ? ['ROLE_USER', 'ROLE_STUDENT'] : ['ROLE_USER'];
     }
 
     public function getPassword(): string
