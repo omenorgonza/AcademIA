@@ -14,6 +14,11 @@ Base `96d0814ba6b972034a0307c8aaecceecd4aff30d`, con cambios sin commit. Revisi�
 - `PHP_CLI_SERVER_WORKERS` podía dejar procesos huérfanos con el puerto ocupado; se quitó.
 - La contraseña de la puerta se escribe en la configuración de curl. El guard limita su alfabeto, sin espacios, comillas ni barras invertidas.
 
+## Corrección tras el fallo de CI (run 52172639511)
+- El paso 9 falló con «Port 48361 is already in use». Al parar la demo, las conexiones del paso 4 quedan en `TIME_WAIT`. `free_port` hacía `bind` sin `SO_REUSEADDR` y Linux lo rechazaba aunque no hubiera nadie escuchando.
+- `free_port` activa ahora `SO_REUSEADDR`, igual que `php -S` y PostgreSQL. Linux sigue rechazando el `bind` si hay un listener activo.
+- Regresión nueva en el paso 2: con un listener real en el puerto de la demo, `start` debe rechazarse con «already in use».
+
 ## Alcance y CI
 - `checks.yml` no está entre los archivos permitidos. La prueba se encadena al final de `bootstrap-guardian-smoke.sh` (job `backend`) solo con `GITHUB_ACTIONS=true`. `verify-local.sh` la ejecuta en el paso 7b y en modo Docker la omite con aviso si faltan los binarios de servidor. Se recomienda que el TL la mueva a un paso propio de `checks.yml`.
 - El runner usa los binarios locales de PostgreSQL (16 en ubuntu-24.04). Las migraciones no usan sintaxis exclusiva de la 17.

@@ -13,9 +13,10 @@ export ACADEMIA_DEMO_HOME; ACADEMIA_DEMO_HOME="$(mktemp -d -t academia-demo-reco
 home="$ACADEMIA_DEMO_HOME"
 unset ACADEMIA_DEMO_BIND ACADEMIA_DEMO_GATE ACADEMIA_DEMO_GATE_PASSWORD ACADEMIA_TUTOR_PROVIDER \
   ACADEMIA_ACADEMIC_KEYS_JSON
-demo_pid=""
+demo_pid="" listener_pid=""
 cleanup() {
   trap - EXIT
+  [[ -z "$listener_pid" ]] || kill "$listener_pid" 2>/dev/null || true
   if [[ -n "$demo_pid" ]]; then kill "$demo_pid" 2>/dev/null || true; wait "$demo_pid" 2>/dev/null || true; fi
   "$pg_bin/pg_ctl" -D "$home/pg" -m immediate -w stop >/dev/null 2>&1 || true
   rm -rf -- "$home"
@@ -77,6 +78,14 @@ ACADEMIA_DEMO_GATE_PASSWORD=Guardian-E2E-password-123 refused 'gate password' ch
 ACADEMIA_TUTOR_PROVIDER=ollama-local refused 'offline demo tutor' check
 ACADEMIA_ACADEMIC_KEYS_JSON='{"k":"x"}' refused 'encryption keys' check
 DATABASE_URL=postgresql://x@127.0.0.1/academia_dev refused 'Unset DATABASE_URL' check
+# A live listener must still count as busy (free_port uses SO_REUSEADDR to skip TIME_WAIT).
+python3 -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(); print("ready",flush=True); time.sleep(120)' \
+  "$ACADEMIA_DEMO_PORT" > "$home/listener.log" 2>&1 &
+listener_pid=$!
+for _ in {1..50}; do grep -q ready "$home/listener.log" && break; sleep 0.1; done
+refused 'already in use' start
+kill "$listener_pid"; wait "$listener_pid" 2>/dev/null || true; listener_pid=""
 
 step "3. Non-fictional data block start and backup"
 demo sql "INSERT INTO app_user (id, email, password_hash)

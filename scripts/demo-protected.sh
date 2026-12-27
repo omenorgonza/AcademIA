@@ -50,6 +50,8 @@ free_port() {
   python3 - "$1" "${2:-127.0.0.1}" <<'PY'
 import socket, sys
 s = socket.socket(socket.AF_INET6 if ':' in sys.argv[2] else socket.AF_INET)
+# Like php -S and PostgreSQL: ignore TIME_WAIT leftovers, still fail on a live listener.
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 try:
     s.bind((sys.argv[2], int(sys.argv[1])))
 except OSError:
