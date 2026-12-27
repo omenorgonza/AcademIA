@@ -712,7 +712,7 @@ test('SPEC-029: student practises a validated topic and sees formative feedback;
   }
 });
 
-test('@mobile SPEC-030: guardian sees progress and overrides a correction; the student sees updated progress', async ({ page, browser, isMobile, baseURL }, testInfo) => {
+test('@mobile SPEC-030: SPEC-037 V1: homework, practice and guardian review persist for the student', async ({ page, browser, isMobile, baseURL }, testInfo) => {
   test.setTimeout(90_000);
   const n = (isMobile ? 960 : 950) + testInfo.retry;
   const comment = `Revisión ${n}: buen ejemplo, pero explica qué se mantiene constante.`;
@@ -743,6 +743,13 @@ test('@mobile SPEC-030: guardian sees progress and overrides a correction; the s
   expect((await page.request.patch(`${catalog}/topic/${topic.id}`, {
     headers: { 'X-Academia-CSRF': validateToken }, data: { validated: true },
   })).status()).toBe(200);
+  const homework = `Deber de proporciones ${n}`;
+  const exam = `Examen de proporciones ${n}`;
+  for (const [kind, title] of [['assignment', homework], ['exam', exam]]) {
+    await post('/api/auth/activity-csrf', `/api/families/${FAMILY_A}/activities`, {
+      subjectId: subject.id, studentId, kind, title, dueDate: '2099-12-31', topicId: topic.id,
+    });
+  }
   const { code } = await post('/api/auth/student-access-csrf', `/api/families/${FAMILY_A}/demo-students/${studentId}/access`);
   const progressPath = `/api/families/${FAMILY_A}/demo-students/${studentId}/progress`;
 
@@ -755,6 +762,17 @@ test('@mobile SPEC-030: guardian sees progress and overrides a correction; the s
     await student.keyboard.type(code);
     await activate(student, student.getByRole('button', { name: 'Entrar como alumno' }));
     await expect(student.getByRole('heading', { name: `Hola, Demo ${n}` })).toBeFocused();
+    const plan = student.getByRole('region', { name: 'Tu plan de esta semana' });
+    await expect(plan.getByText(homework)).toBeVisible();
+    const task = student.getByRole('article', { name: homework, exact: true });
+    const assessment = student.getByRole('article', { name: exam, exact: true });
+    await expect(assessment.getByRole('status')).toHaveText('Pendiente');
+    await expect(assessment.getByRole('button')).toHaveCount(0);
+    const own = student.getByRole('group', { name: 'Resumen de tu progreso' });
+    await expect(own).toContainText('Deberes hechos: 0 de 1');
+    await activate(student, task.getByRole('button', { name: 'Marcar como hecho' }));
+    await expect(task.getByRole('status')).toHaveText('Hecho');
+    await expect(own).toContainText('Deberes hechos: 1 de 1');
     const practice = student.getByRole('region', { name: 'Practicar' });
     const topics = practice.getByLabel('Tema para practicar');
     await expect(topics.locator('option')).toHaveCount(2);
@@ -770,7 +788,6 @@ test('@mobile SPEC-030: guardian sees progress and overrides a correction; the s
       'Una proporción compara dos cantidades que cambian a la vez. Por ejemplo, 2 lápices cuestan 4 euros y 4 lápices cuestan 8.');
     await activate(student, exercise.getByRole('button', { name: 'Enviar respuesta' }));
     await expect(exercise.getByText('Corrección formativa')).toBeFocused();
-    const own = student.getByRole('group', { name: 'Resumen de tu progreso' });
     await expect(own).toContainText('Ejercicios respondidos: 1');
     await expect(own).toContainText('Criterios conseguidos: 3 de 3 criterios');
     await expect(own).toContainText('Correcciones revisadas por el tutor: 0');
@@ -795,6 +812,8 @@ test('@mobile SPEC-030: guardian sees progress and overrides a correction; the s
     const summary = demo.getByRole('group', { name: `Resumen de Demo ${n}` });
     await expect(summary).toContainText('Ejercicios respondidos: 1');
     await expect(summary).toContainText('Criterios conseguidos: 3 de 3 criterios');
+    await expect(summary).toContainText('Deberes hechos: 1 de 1');
+    await expect(summary).toContainText('exámenes realizados: 0 de 1');
     await expect(summary).toContainText('Actividades con nota del tutor: 0');
     const review = demo.getByRole('article', { name: `Revisión de Proporciones ${n}` });
     await expect(review.getByText('Sin revisar')).toBeVisible();
@@ -813,6 +832,8 @@ test('@mobile SPEC-030: guardian sees progress and overrides a correction; the s
 
     // After a reload the student sees the tutor's decision and the updated progress, without the reviewer.
     await student.reload();
+    await expect(task.getByRole('status')).toHaveText('Hecho');
+    await expect(assessment.getByRole('status')).toHaveText('Pendiente');
     const updated = practice.getByRole('article', { name: `Ejercicio de Proporciones ${n}` });
     const note = updated.getByRole('note', { name: 'Revisión del tutor' });
     await expect(note).toContainText('Tu tutor ha anulado esta corrección automática.');

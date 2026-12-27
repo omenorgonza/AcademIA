@@ -4,7 +4,7 @@ Plataforma educativa familiar para secundaria: planificación trimestral, agenda
 
 [Seguridad y diagnóstico sin datos personales](SECURITY.md)
 
-> Estado: primera iteración en desarrollo. No es todavía un producto desplegable para alumnos.
+> [Validación de la V1](docs/roadmap/V1-validation.md) pendiente. Solo para demostraciones protegidas con datos ficticios.
 
 ## Principios
 - Los deberes con fecha de entrega y los exámenes próximos prevalecen sobre el repaso.
