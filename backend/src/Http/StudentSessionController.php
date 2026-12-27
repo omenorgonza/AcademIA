@@ -16,6 +16,8 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 final readonly class StudentSessionController
 {
     private const CSRF = 'academia.student_csrf';
+    // SPEC-036: same bound as other mutations; the only valid body is {"status":"..."}.
+    private const MAX_BODY = 1024;
 
     public function __construct(private Security $security, private StudentSessionService $service)
     {
@@ -55,7 +57,8 @@ final readonly class StudentSessionController
         if (!SessionCsrfTokenController::valid($request, self::CSRF)) {
             return $fail(403, 'forbidden');
         }
-        if (!str_starts_with((string) $request->headers->get('Content-Type'), 'application/json')) {
+        if (!str_starts_with((string) $request->headers->get('Content-Type'), 'application/json')
+            || strlen($request->getContent()) > self::MAX_BODY) {
             return $fail(415, 'unsupported_media_type');
         }
         try {
