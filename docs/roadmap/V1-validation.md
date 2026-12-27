@@ -1,6 +1,6 @@
 # V1 · Resumen ejecutivo y validación
 
-**Decisión pendiente.** El piloto permite evaluar si un tutor puede seguir el trabajo de un alumno ficticio y corregir el feedback automático. El recorrido está definido en código. El último intento comunicado falló al crear las actividades. Falta repetir la CI con la corrección y completar la revisión independiente. El lanzamiento público y el uso de datos reales de menores siguen bloqueados.
+**V1 validada en CI para el piloto sintético.** El alumno completó un deber y recibió feedback automático. El tutor revisó la corrección y el alumno pudo consultar el comentario tras recargar. El recorrido pasó en escritorio y móvil emulado. El lanzamiento público y el uso de datos reales de menores siguen bloqueados.
 
 ## Guion de demostración
 
@@ -18,18 +18,20 @@ El [caso SPEC-037 V1](../../frontend/e2e/academia.spec.ts) prepara el perfil, ca
 
 ## Evidencia para aceptar el hito
 
-| Control | Dónde comprobarlo | Estado |
+La revisión de la issue #60 confirma que los tres jobs de [checks del commit validado](https://github.com/omenorgonza/AcademIA/commit/4ac395105af59b83773f9d05a41d00cef25ab559/checks) pasaron en `4ac395105af59b83773f9d05a41d00cef25ab559`. El enlace abre los resultados por SHA. La revisión no incluyó el identificador de ejecución de Actions.
+
+| Control | Evidencia | Resultado |
 | --- | --- | --- |
-| Recorrido completo | Informe Playwright de `e2e`, caso SPEC-037 V1 en desktop y mobile | Ambos fallaron antes de la corrección. Nueva ejecución pendiente |
-| Regresión y compilación | [checks](../../.github/workflows/checks.yml), jobs backend, frontend y e2e en el mismo SHA | e2e falló. Sin evidencia de los otros dos jobs en el extracto |
-| Recuperación de la demo | Paso de bootstrap del backend y [prueba de recuperación](../../scripts/demo-recovery-test.sh) | Pendiente de ejecución verificable |
-| Privacidad y seguridad | [Auditoría intensiva SPEC-036](../security/V1-audit.md) y casos SPEC-028 y SPEC-032 | Informe estático disponible. Regresión pendiente |
-| Revisión de cambios | [Revisión 1](../reviews/037-review-1.md) | Comprobaciones parciales. Falta revisión 2 |
+| Recorrido SPEC-037 V1 | El job `e2e` ejecuta la suite completa. La [configuración de Playwright](../../frontend/playwright.config.ts) incluye el caso marcado con `@mobile` en ambos proyectos. | `desktop` aprobado y `mobile` aprobado según el resultado del job tras corregir la creación de actividades. |
+| Regresión y compilación | [Flujo checks](../../.github/workflows/checks.yml) | `backend`, `frontend` y `e2e` aprobados en el mismo SHA. |
+| Recuperación de la demo | El job `backend` comprueba el alta inicial del tutor en una base efímera. | Alta aprobada. La [prueba de restauración](../../scripts/demo-recovery-test.sh) queda fuera del flujo y sin evidencia de ejecución. |
+| Privacidad y seguridad | [Auditoría intensiva SPEC-036](../security/V1-audit.md) y regresiones automatizadas de aislamiento familiar y privacidad | Regresiones aprobadas dentro del alcance del piloto. Siguen abiertos los controles para datos reales. |
+| Revisión de cambios | [Revisión 1](../reviews/037-review-1.md) y hallazgo de la revisión independiente de la issue #60 | Informe actualizado tras el hallazgo. Falta documentar la aprobación independiente del diff final. |
 
 Para reproducir el recorrido aislado desde `frontend/`, preparar la base desechable y las fixtures del job e2e y ejecutar `npm run test:e2e -- --grep "SPEC-037 V1"`. Para la batería completa seguir la [verificación local](../development/local-verification.md). Una ejecución filtrada solo acredita los casos ejecutados.
 
 ## Límites y próximos pasos
 
-1. **Cierre del piloto.** Registrar SHA, enlace a la ejecución de checks y resultados de ambos proyectos. Resolver fallos y repetir las comprobaciones sobre el último cambio. El TL u otro agente debe revisar el diff completo.
+1. **Cierre del piloto.** Para cerrar la PR, comprobar que el nuevo HEAD mantiene los tres jobs en verde, registrar el enlace directo de Actions de esa ejecución y completar la revisión 2 del diff final.
 2. **Antes de compartir la demo.** Mantener acceso protegido y tutor offline. Verificar restauración, usar TLS fuera de loopback y resolver cifrado y rotación de copias (A-09). La emulación móvil y axe dejan pendiente la evaluación manual con dispositivos y tecnologías de asistencia.
 3. **Antes de admitir menores reales.** Resolver A-01 con responsables de producto, privacidad y seguridad. Verificar identidad adulta, vínculo y consentimiento parental, retención y ejercicio de derechos. Revisar dependencias y realizar pruebas de seguridad del despliegue. El perfil ficticio y la revisión humana de ejercicios no acreditan estos controles.
