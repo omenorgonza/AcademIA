@@ -94,11 +94,17 @@ export function CurriculumPanel({ families, onCatalogChange }:
     }
   }
 
-  const entry = (kind: EditableKind, item: { id: string; name: string; archived: boolean }) =>
-    <CurriculumEntry kind={kind} name={item.name} archived={item.archived} busy={busy}
-      onRename={name => change(() => updateCurriculumEntry(familyId, kind, item.id, { name }), 'Nombre actualizado.')}
+  const entry = (kind: EditableKind, item: { id: string; name: string; archived: boolean; validated?: boolean }) =>
+    <CurriculumEntry kind={kind} name={item.name} archived={item.archived} busy={busy} validated={item.validated}
+      onValidate={kind !== 'topic' ? undefined : validated => {
+        void change(() => updateCurriculumEntry(familyId, kind, item.id, { validated }),
+          validated ? 'Tema validado: el alumno ya puede practicarlo.' : 'Validación retirada.');
+      }}
+      onRename={name => change(() => updateCurriculumEntry(familyId, kind, item.id, { name }),
+        kind === 'topic' && item.validated ? 'Nombre actualizado: vuelve a validar el tema.' : 'Nombre actualizado.')}
       onArchive={archived => { void change(() => updateCurriculumEntry(familyId, kind, item.id, { archived }),
-        archived ? 'Archivado: ya no se ofrece para nuevas actividades.' : 'Elemento restaurado.'); }}
+        archived ? 'Archivado: ya no se ofrece para nuevas actividades ni para practicar.'
+          : `Elemento restaurado. Vuelve a validar ${kind === 'topic' ? 'el tema' : 'sus temas'} para practicar.`); }}
       onDelete={() => { void change(() => deleteCurriculumEntry(familyId, kind, item.id), 'Elemento eliminado.'); }}/>;
 
   if (guardians.length === 0) return null;

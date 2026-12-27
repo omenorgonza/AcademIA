@@ -1,11 +1,11 @@
 export type Course = { id: string; name: string; archived: boolean };
 export type Subject = { id: string; courseId: string; name: string; archived: boolean };
-export type Topic = { id: string; subjectId: string; name: string; archived: boolean };
+export type Topic = { id: string; subjectId: string; name: string; archived: boolean; validated: boolean };
 export type Enrollment = { subjectId: string; studentId: string };
 export type Curriculum = { courses: Course[]; subjects: Subject[]; topics: Topic[]; enrollments: Enrollment[] };
 export type Kind = 'course' | 'subject' | 'topic' | 'enrollment';
 export type EditableKind = 'course' | 'subject' | 'topic';
-export type CurriculumChange = { name: string } | { archived: boolean };
+export type CurriculumChange = { name: string } | { archived: boolean } | { validated: boolean };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validNamed = (value: unknown): value is Course =>
@@ -42,14 +42,16 @@ export async function getCurriculum(familyId: string): Promise<Curriculum> {
   const data = body as Record<string, unknown>;
   if (!Array.isArray(data.courses) || !data.courses.every(validNamed)
     || !Array.isArray(data.subjects) || !data.subjects.every(value => validNamed(value) && hasRef(value, 'courseId'))
-    || !Array.isArray(data.topics) || !data.topics.every(value => validNamed(value) && hasRef(value, 'subjectId'))
+    || !Array.isArray(data.topics) || !data.topics.every(value => validNamed(value) && hasRef(value, 'subjectId')
+      && (!('validated' in value) || typeof value.validated === 'boolean'))
     || !Array.isArray(data.enrollments)
     || !data.enrollments.every(value => hasRef(value, 'subjectId') && hasRef(value, 'studentId'))) {
     throw new Error('Respuesta de catálogo inválida.');
   }
   const valid = data as Curriculum;
-  return { courses: withFlag(valid.courses), subjects: withFlag(valid.subjects),
-    topics: withFlag(valid.topics), enrollments: valid.enrollments };
+  // SPEC-029: a topic without the flag is not validated for practice.
+  const topics = withFlag(valid.topics).map(topic => ({ ...topic, validated: topic.validated === true }));
+  return { courses: withFlag(valid.courses), subjects: withFlag(valid.subjects), topics, enrollments: valid.enrollments };
 }
 
 async function csrf(): Promise<string> {
@@ -101,10 +103,12 @@ function entryPath(familyId: string, kind: EditableKind, id: string): string {
   return `/api/families/${familyId}/curriculum/${kind}/${id}`;
 }
 
-/** Sends exactly one change: a new name or the archived flag. */
+/** Sends exactly one change: a new name, the archived flag or, for topics, the validated flag. */
 export async function updateCurriculumEntry(familyId: string, kind: EditableKind, id: string,
   change: CurriculumChange): Promise<void> {
-  const payload = 'name' in change ? { name: change.name } : { archived: change.archived === true };
+  if ('validated' in change && kind !== 'topic') throw new Error('Petición de catálogo inválida.');
+  const payload = 'name' in change ? { name: change.name }
+    : 'validated' in change ? { validated: change.validated === true } : { archived: change.archived === true };
   const response = await send(entryPath(familyId, kind, id), 'PATCH', payload);
   if (!response.ok) {
     throw new Error(response.status === 400 ? 'Revisa el nombre indicado.'

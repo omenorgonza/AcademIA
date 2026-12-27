@@ -10,7 +10,7 @@ use Doctrine\DBAL\Connection;
 final readonly class DbalStudentSessionRepository implements StudentSessionRepository
 {
     // Active code account + active student membership + still-registered demo profile.
-    private const CONTEXT = "SELECT a.family_id, a.student_id, s.display_name FROM student_access_account a
+    public const CONTEXT ="SELECT a.family_id, a.student_id, s.display_name FROM student_access_account a
         JOIN app_user u ON u.id = a.user_id AND u.is_active = TRUE
         JOIN family_membership m ON m.family_id = a.family_id AND m.user_id = a.user_id
              AND m.role = 'student' AND m.student_id = a.student_id AND m.is_active = TRUE

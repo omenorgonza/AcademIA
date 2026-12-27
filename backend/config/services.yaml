@@ -103,3 +103,22 @@ services:
 
   AcademIA\Tutoring\TutorProviderProbeOutcome:
     alias: AcademIA\Infrastructure\Persistence\DbalTutorProviderProbeOutcome
+
+  # SPEC-029: formative exercises; answers and feedback encrypted at rest.
+  AcademIA\Privacy\ProvisionedAcademicCipher: ~
+
+  AcademIA\Privacy\AcademicFieldCipher:
+    alias: AcademIA\Privacy\ProvisionedAcademicCipher
+
+  AcademIA\Exercises\OfflineExerciseProvider: ~
+
+  AcademIA\Exercises\ExerciseProvider:
+    alias: AcademIA\Exercises\OfflineExerciseProvider
+
+  AcademIA\Exercises\ExerciseRepository:
+    alias: AcademIA\Infrastructure\Persistence\DbalExerciseRepository
+
+  AcademIA\Exercises\ExerciseAllowance:
+    alias: AcademIA\Infrastructure\Persistence\DbalExerciseAllowance
+
+  AcademIA\Exercises\ExerciseService: ~

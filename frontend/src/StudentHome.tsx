@@ -1,6 +1,7 @@
 import React from 'react';
 import { signOut } from './session';
 import { currentMonday } from './WeeklyPlanPanel';
+import { StudentExercises } from './StudentExercises';
 import {
   getStudentOverview, getStudentPlan, markAssignment, redeemStudentCode,
   type StudentOverview, type StudentPlanDay,
@@ -90,7 +91,7 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
         <h1>{overview ? `Hola, ${overview.alias}` : 'Tu espacio'}</h1></div>
       <button className="button secondary" type="button" onClick={() => { void logout(); }}>Cerrar sesión</button>
     </header>
-    <div className="notice">Perfil ficticio de demostración. Solo ves tu plan y tus deberes.</div>
+    <div className="notice">Perfil ficticio de demostración. Solo ves tu plan, tus deberes y tus ejercicios.</div>
     {error && <p role="alert" className="error-message">{error}</p>}
     <section aria-labelledby="student-plan-heading">
       <h2 id="student-plan-heading">Tu plan de esta semana</h2>
@@ -118,5 +119,6 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
         </span>
       </article>)}
     </section>
+    <StudentExercises/>
   </main>;
 }

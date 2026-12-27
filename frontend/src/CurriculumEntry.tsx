@@ -11,10 +11,13 @@ type Props = {
   onRename: (name: string) => Promise<boolean>;
   onArchive: (archived: boolean) => void;
   onDelete: () => void;
+  /** SPEC-029: topics only; a validated topic is offered to the student for practice. */
+  validated?: boolean;
+  onValidate?: (validated: boolean) => void;
 };
 
 /** Name of a course, subject or topic with rename, archive/restore and delete controls (SPEC-026). */
-export function CurriculumEntry({ kind, name, archived, busy, onRename, onArchive, onDelete }: Props) {
+export function CurriculumEntry({ kind, name, archived, busy, onRename, onArchive, onDelete, validated, onValidate }: Props) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const noun = nouns[kind];
   const Tag = kind === 'course' ? 'b' : kind === 'subject' ? 'strong' : 'span';
@@ -34,7 +37,10 @@ export function CurriculumEntry({ kind, name, archived, busy, onRename, onArchiv
   }
 
   return <div className="curriculum-entry">
-    <Tag>{name}{archived ? ' (archivado)' : ''}</Tag>
+    <Tag>{name}{archived ? ' (archivado)' : ''}{validated ? ' (validado)' : ''}</Tag>
+    {onValidate && <button className="button secondary" type="button" disabled={busy}
+      aria-label={`${validated ? 'Quitar validación del' : 'Validar'} tema ${name}`}
+      onClick={() => onValidate(!validated)}>{validated ? 'Quitar validación' : 'Impartido y validado'}</button>}
     <button className="button secondary" type="button" disabled={busy} aria-label={`Editar ${noun} ${name}`}
       onClick={() => setDraft(name)}>Editar</button>
     <button className="button secondary" type="button" disabled={busy}
