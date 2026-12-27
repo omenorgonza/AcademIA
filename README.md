@@ -2,6 +2,8 @@
 
 Plataforma educativa familiar para secundaria: planificación trimestral, agenda diaria adaptativa, materiales validados, evaluaciones y Kudos.
 
+[Seguridad y diagnóstico sin datos personales](SECURITY.md)
+
 > Estado: primera iteración en desarrollo. No es todavía un producto desplegable para alumnos.
 
 ## Principios

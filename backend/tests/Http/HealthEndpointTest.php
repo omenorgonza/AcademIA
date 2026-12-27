@@ -13,7 +13,7 @@ final class HealthEndpointTest extends TestCase
     public function testHealthEndpointRespondsWithSafePayload(): void
     {
         $kernel = new Kernel('test', true);
-        $request = Request::create('/api/health', 'GET');
+        $request = Request::create('/api/health', 'GET', ['email' => 'alumno@example.invalid']);
 
         try {
             $response = $kernel->handle($request);
