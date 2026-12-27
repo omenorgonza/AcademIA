@@ -40,6 +40,9 @@ Dominio `ActivityRepository`, `ActivityService` (edición/borrado) y `ActivityNo
 ## Evidencia de ejecución
 **No hay.** Este entorno no tiene PHP, Docker, PostgreSQL ni `node_modules`, y la tarea prohíbe comandos de red, así que no he podido ejecutar `php -l`, PHPUnit, los smokes, `npm run build`, `npm test`, Playwright ni `bash scripts/verify-local.sh`. No afirmo que ninguna prueba pase. La evidencia válida será `checks` (backend, frontend, e2e) sobre el HEAD de la PR o `bash scripts/verify-local.sh` con commit y salida registrados.
 
+## Corrección tras la CI
+- `checks` falló solo en `ActivityEditHttpTest::testNoteIsStoredOnlyAsCiphertextAndReadableWithEnvironmentKey`. Con sesión iniciada, el listener de sesión de Symfony añade `max-age=0, must-revalidate` a `Cache-Control`. El controlador era correcto: la prueba comparaba la cabecera exacta. Ahora comprueba las directivas `private` y `no-store`, como `ExerciseHttpTest`. Sin cambios en código de producción.
+
 ## Riesgos residuales
 - Sin ejecutar: posibles errores de sintaxis o de tipos que solo detectarán `php -l`/`tsc`.
 - Las notas se leen una a una (N peticiones por recarga); aceptable para el piloto, no para listas grandes.

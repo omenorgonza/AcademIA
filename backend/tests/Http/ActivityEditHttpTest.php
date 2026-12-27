@@ -121,7 +121,9 @@ final class ActivityEditHttpTest extends TestCase
         $jar = $this->rebootAndLogin();
         $read = $this->http($jar, 'GET', $note);
         self::assertSame(['note' => self::NOTE], self::decoded($read));
-        self::assertSame('private, no-store', $read->headers->get('Cache-Control'));
+        // The session listener adds max-age=0/must-revalidate; what matters is private and no-store.
+        self::assertTrue($read->headers->hasCacheControlDirective('no-store'));
+        self::assertTrue($read->headers->hasCacheControlDirective('private'));
         self::assertSame(self::NOTE, $this->cipher(self::testKey())->decrypt($ciphertext, self::F1, self::S1, 'private_note'));
 
         try {
