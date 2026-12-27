@@ -86,10 +86,9 @@ load_env() {
   pg=(-h 127.0.0.1 -p "$pg_port" -U academia)
 }
 guard() { (cd backend && php bin/demo-guard.php "$@"); }
-guard_db() {
-  (cd backend && DATABASE_URL="postgresql://academia:$PGPASSWORD@127.0.0.1:$pg_port/$1?serverVersion=17" \
-    php bin/demo-guard.php data)
-}
+db_url() { echo "postgresql://academia:$PGPASSWORD@127.0.0.1:$pg_port/$1?serverVersion=17"; }
+guard_db() { (cd backend && DATABASE_URL="$(db_url "$1")" php bin/demo-guard.php data); }
+migrate_db() { (cd backend && DATABASE_URL="$(db_url "$1")" php bin/migrate.php >/dev/null 2>&1); }
 # Gate credentials travel through curl's stdin config, never through argv.
 curl_gate() { curl --config - "$@" <<< "user = \"demo:$ACADEMIA_DEMO_GATE_PASSWORD\""; }
 
@@ -103,9 +102,12 @@ pg_up() {
   [[ -d "$pgdata" ]] || fail "No demo cluster in $home: run init (or restore a backup)."
   if "$pg_bin/pg_ctl" -D "$pgdata" status >/dev/null 2>&1; then return 0; fi
   free_port "$pg_port" || fail "Demo PostgreSQL port $pg_port is in use by another process."
-  "$pg_bin/pg_ctl" -D "$pgdata" -l "$home/pg.log" \
-    -o "-c listen_addresses=127.0.0.1 -c unix_socket_directories=$home -p $pg_port" \
-    -w start >/dev/null || fail "Unable to start demo PostgreSQL (see $home/pg.log)."
+  # Settings live in a config file, not in pg_ctl -o (a shell string that splits paths with spaces).
+  printf "listen_addresses = '127.0.0.1'\nport = %s\nunix_socket_directories = ''\n" "$pg_port" > "$pgdata/demo.conf"
+  grep -qxF "include_if_exists = 'demo.conf'" "$pgdata/postgresql.conf" ||
+    echo "include_if_exists = 'demo.conf'" >> "$pgdata/postgresql.conf"
+  "$pg_bin/pg_ctl" -D "$pgdata" -l "$home/pg.log" -w start >/dev/null ||
+    fail "Unable to start demo PostgreSQL (see $home/pg.log)."
   pg_started=true
 }
 migrate() { (cd backend && php bin/migrate.php >/dev/null) || fail "Demo migrations failed."; }
@@ -192,15 +194,38 @@ cmd_restore() {
   "$pg_bin/pg_restore" --list "$file" >/dev/null 2>&1 || fail "Not a valid PostgreSQL custom-format backup."
   "$pg_bin/dropdb" "${pg[@]}" --if-exists academia_restore
   "$pg_bin/createdb" "${pg[@]}" academia_restore
+  # The copy is restored, checked and migrated aside; academia_dev is only replaced once all pass.
+  local why=""
   if ! "$pg_bin/pg_restore" "${pg[@]}" --no-owner --exit-on-error -d academia_restore "$file" >/dev/null 2>&1 \
-    || ! guard_db academia_restore >/dev/null; then
-    "$pg_bin/dropdb" "${pg[@]}" --if-exists academia_restore
-    fail "Backup rejected (unreadable or not fictional); the current demo data were kept."
+    || ! guard_db academia_restore >/dev/null; then why="unreadable or not fictional"
+  elif ! migrate_db academia_restore || ! guard_db academia_restore >/dev/null; then
+    why="incompatible with the migrations"
   fi
-  "$pg_bin/psql" "${pg[@]}" -d postgres -v ON_ERROR_STOP=1 -q -c \
-    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'academia_dev'" \
-    -c 'DROP DATABASE IF EXISTS academia_dev' -c 'ALTER DATABASE academia_restore RENAME TO academia_dev' >/dev/null
-  migrate
+  if [[ -n "$why" ]]; then
+    "$pg_bin/dropdb" "${pg[@]}" --if-exists academia_restore
+    fail "Backup rejected ($why); the current demo data were kept."
+  fi
+  # Both renames commit together; the previous data are dropped only after the swap.
+  "$pg_bin/psql" "${pg[@]}" -d postgres -v ON_ERROR_STOP=1 -q >/dev/null <<'SQL' || fail "Swap failed; academia_dev was kept."
+DROP DATABASE IF EXISTS academia_previous;
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'academia_dev';
+DO $wait$ BEGIN
+  FOR i IN 1..50 LOOP
+    PERFORM pg_stat_clear_snapshot();
+    EXIT WHEN NOT EXISTS (SELECT FROM pg_stat_activity WHERE datname = 'academia_dev');
+    PERFORM pg_sleep(0.1);
+  END LOOP;
+END $wait$;
+BEGIN;
+DO $swap$ BEGIN
+  IF EXISTS (SELECT FROM pg_database WHERE datname = 'academia_dev') THEN
+    ALTER DATABASE academia_dev RENAME TO academia_previous;
+  END IF;
+END $swap$;
+ALTER DATABASE academia_restore RENAME TO academia_dev;
+COMMIT;
+DROP DATABASE IF EXISTS academia_previous;
+SQL
   echo "Demo restored from $(basename -- "$file")."
 }
 

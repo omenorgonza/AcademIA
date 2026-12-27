@@ -28,7 +28,9 @@ bash scripts/demo-protected.sh recovery-test   # prueba completa en un directori
 - Hay claves académicas reales (`ACADEMIA_ACADEMIC_KEYS_JSON`), un tutor distinto del offline o una base que no es la propia de la demo.
 - La base contiene cuentas o invitaciones fuera de `example.invalid` o alumnos que no se llaman `Demo N`. El mensaje da solo recuentos, nunca valores.
 
-`backup` se niega a copiar datos que no parezcan ficticios. `restore` comprueba el SHA-256, restaura en `academia_restore`, revisa los datos y solo entonces sustituye `academia_dev`. Si algo falla, los datos actuales quedan intactos.
+`backup` se niega a copiar datos que no parezcan ficticios. `restore` comprueba el SHA-256, restaura en `academia_restore`, revisa los datos, aplica las migraciones a esa copia y solo entonces sustituye `academia_dev` (los dos renombrados van en una transacción; la base anterior se borra después). Si algo falla, los datos actuales quedan intactos.
+
+PostgreSQL toma su configuración de `pg/demo.conf` (solo TCP en 127.0.0.1, sin socket Unix), así que la ubicación puede contener espacios.
 
 ## Exponer la demo
 Por defecto escucha en 127.0.0.1. En Codespaces, reenvía el puerto con visibilidad **Private**. Para escuchar fuera de loopback (`ACADEMIA_DEMO_BIND=0.0.0.0`), la puerta es obligatoria. Usa Basic Auth sobre HTTP, así que debe ir detrás de un túnel con TLS (reenvío de Codespaces, túnel SSH). No es un despliegue de producción.
@@ -36,7 +38,7 @@ Por defecto escucha en 127.0.0.1. En Codespaces, reenvía el puerto con visibili
 ## Recuperación
 - Guarda las copias y `secrets/` en sitios distintos. Sin `secrets/` la copia se restaura, pero la contraseña del tutor ficticio no coincide y hay que volver a `init` en otra ubicación.
 - Si se pierde el clúster (`.academia-demo/pg`), `restore` lo recrea con la contraseña guardada.
-- `recovery-test` ejercita todo el ciclo: rechazos de configuración insegura y de datos no ficticios, puerta activa, copia, pérdida del clúster, copia manipulada rechazada, restauración idéntica e inicio de sesión. CI lo ejecuta al final del job `backend`; `verify-local.sh` lo ejecuta en el paso 7b.
+- `recovery-test` ejercita todo el ciclo: rechazos de configuración insegura y de datos no ficticios, puerta activa, copia, pérdida del clúster, copia manipulada rechazada, copia con migraciones incompatibles rechazada, restauración idéntica e inicio de sesión. Usa un directorio temporal con un espacio en la ruta. CI lo ejecuta al final del job `backend`; `verify-local.sh` lo ejecuta en el paso 7b.
 
 ## Límites
 - Las notas privadas cifradas y los nombres de familia son texto libre: el control de datos ficticios no puede inspeccionarlos. Nunca escribas datos reales.

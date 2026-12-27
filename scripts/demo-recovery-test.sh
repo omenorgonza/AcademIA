@@ -9,7 +9,8 @@ demo_sh="$root/scripts/demo-protected.sh"
   { echo "Unset DATABASE_URL and ACADEMIA_DEMO_HOME: the test creates its own demo." >&2; exit 1; }
 pg_bin="$(dirname "$(find /usr/lib/postgresql -mindepth 3 -maxdepth 3 -name pg_ctl -type f 2>/dev/null | sort -V | tail -n 1)")"
 
-export ACADEMIA_DEMO_HOME; ACADEMIA_DEMO_HOME="$(mktemp -d -t academia-demo-recovery-XXXXXX)"
+export ACADEMIA_DEMO_HOME; # The space in the path is deliberate: the demo must cope with homes such as "30 Proyectos".
+ACADEMIA_DEMO_HOME="$(mktemp -d "${TMPDIR:-/tmp}/academia demo-recovery.XXXXXX")"
 home="$ACADEMIA_DEMO_HOME"
 unset ACADEMIA_DEMO_BIND ACADEMIA_DEMO_GATE ACADEMIA_DEMO_GATE_PASSWORD ACADEMIA_TUTOR_PROVIDER \
   ACADEMIA_ACADEMIC_KEYS_JSON
@@ -128,15 +129,33 @@ demo restore "$backup" >/dev/null
 
 step "8. A backup with non-fictional data is rejected and current data are kept"
 demo sql "UPDATE app_user SET email = 'not-fictional@school.test' WHERE email = 'demo-guardian@example.invalid'"
-"$pg_bin/pg_ctl" -D "$home/pg" -l "$home/pg.log" -w \
-  -o "-c listen_addresses=127.0.0.1 -c unix_socket_directories=$home -p $(cat "$home/pg-port")" start >/dev/null
-PGPASSWORD="$(cat "$home/secrets/db-password")" "$pg_bin/pg_dump" -h 127.0.0.1 -p "$(cat "$home/pg-port")" \
-  -U academia --format=custom --file="$home/unsafe.dump" academia_dev
-(cd "$home" && sha256sum unsafe.dump > unsafe.dump.sha256)
+# Keep PostgreSQL up (settings come from demo.conf) so demo sql does not stop it between dumps.
+"$pg_bin/pg_ctl" -D "$home/pg" -l "$home/pg.log" -w start >/dev/null
+dump() {
+  PGPASSWORD="$(cat "$home/secrets/db-password")" "$pg_bin/pg_dump" -h 127.0.0.1 -p "$(cat "$home/pg-port")" \
+    -U academia --format=custom --file="$home/$1" academia_dev
+  (cd "$home" && sha256sum -- "$1" > "$1.sha256")
+}
+dump unsafe.dump
 demo sql "UPDATE app_user SET email = 'demo-guardian@example.invalid' WHERE email = 'not-fictional@school.test'"
+# Fictional data, valid checksum, but every migration DDL fails on the restored copy.
+ddl_block="$(cat <<'SQL'
+CREATE FUNCTION demo_block_ddl() RETURNS event_trigger LANGUAGE plpgsql AS
+  $f$ BEGIN RAISE EXCEPTION 'synthetic incompatible schema'; END $f$;
+CREATE EVENT TRIGGER demo_block_ddl ON ddl_command_start EXECUTE FUNCTION demo_block_ddl();
+SQL
+)"
+demo sql "$ddl_block"
+dump incompatible.dump
+demo sql "DROP EVENT TRIGGER demo_block_ddl; DROP FUNCTION demo_block_ddl();"
 "$pg_bin/pg_ctl" -D "$home/pg" -m fast -w stop >/dev/null
 refused 'Backup rejected' restore "$home/unsafe.dump"
 [[ "$(fingerprint)" == "$before" ]] || fail "rejected restore altered the current data"
+
+step "8b. A fictional backup whose migrations fail is rejected and current data are kept"
+refused 'incompatible with the migrations' restore "$home/incompatible.dump"
+[[ "$(fingerprint)" == "$before" ]] || fail "failed migration replaced the current data"
+demo check >/dev/null
 
 step "9. The restored demo starts again behind the gate"
 start_demo

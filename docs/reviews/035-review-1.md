@@ -19,6 +19,11 @@ Base `96d0814ba6b972034a0307c8aaecceecd4aff30d`, con cambios sin commit. Revisi�
 - `free_port` activa ahora `SO_REUSEADDR`, igual que `php -S` y PostgreSQL. Linux sigue rechazando el `bind` si hay un listener activo.
 - Regresión nueva en el paso 2: con un listener real en el puerto de la demo, `start` debe rechazarse con «already in use».
 
+## Corrección tras la revisión 2 (dos bloqueantes)
+- **Rutas con espacios.** `pg_up` metía `$home` sin comillas en `pg_ctl -o`, y ese texto pasa por un shell. Con una ruta como «30 Proyectos», PostgreSQL no arrancaba. Ahora la configuración va en `pg/demo.conf` (incluido con `include_if_exists`): `listen_addresses`, `port` y `unix_socket_directories = ''`. Sin socket Unix tampoco hay límite de longitud de ruta, y todos los clientes ya usan TCP. La prueba crea su directorio con un espacio en el nombre.
+- **Restauración destructiva.** `cmd_restore` borraba `academia_dev` antes de migrar la copia. Ahora las migraciones se aplican sobre `academia_restore` y el guard se repite. Solo entonces una transacción renombra `academia_dev` a `academia_previous` y `academia_restore` a `academia_dev`. La base anterior se borra al final. Antes de renombrar, se espera a que terminen las conexiones cerradas.
+- Regresión nueva en el paso 8b: una copia con datos ficticios y suma válida, pero con un *event trigger* que hace fallar todo DDL. Debe rechazarse con «incompatible with the migrations», sin cambiar la huella de los datos, y `check` debe seguir pasando.
+
 ## Alcance y CI
 - `checks.yml` no está entre los archivos permitidos. La prueba se encadena al final de `bootstrap-guardian-smoke.sh` (job `backend`) solo con `GITHUB_ACTIONS=true`. `verify-local.sh` la ejecuta en el paso 7b y en modo Docker la omite con aviso si faltan los binarios de servidor. Se recomienda que el TL la mueva a un paso propio de `checks.yml`.
 - El runner usa los binarios locales de PostgreSQL (16 en ubuntu-24.04). Las migraciones no usan sintaxis exclusiva de la 17.
