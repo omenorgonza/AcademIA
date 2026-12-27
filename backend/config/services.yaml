@@ -142,3 +142,7 @@ services:
     alias: AcademIA\Infrastructure\Persistence\DbalProgressRepository
 
   AcademIA\Progress\ProgressService: ~
+
+  AcademIA\Infrastructure\Observability\SafeLogger:
+    decorates: logger
+    arguments: ['@.inner']
