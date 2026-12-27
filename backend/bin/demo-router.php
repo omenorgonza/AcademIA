@@ -66,6 +66,9 @@ header('Content-Type: ' . ($types[strtolower(pathinfo($file, PATHINFO_EXTENSION)
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header('X-Frame-Options: DENY');
+// SPEC-036: the built bundle has no inline scripts and talks only to its own origin.
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "
+    . "form-action 'self'; frame-ancestors 'none'");
 readfile($file);
 
 return true;

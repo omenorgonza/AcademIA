@@ -284,6 +284,20 @@ final class StudentAccessHttpTest extends TestCase
         self::assertSame(403, $this->http($student, 'PATCH', $path, ['status' => 'pending'], $header)->getStatusCode());
     }
 
+    public function testStudentMutationRejectsOversizedBodyWithoutSideEffects(): void
+    {
+        $guardian = $this->guardianJar('spec028-g1@example.invalid');
+        $student = $this->studentJar($this->issueCode($guardian, self::F1, self::S1));
+        $path = '/api/student/activities/' . self::OWN;
+        $header = $this->csrfHeader($student, '/api/auth/student-csrf');
+
+        $oversized = ['status' => 'completed', 'padding' => str_repeat('x', 2048)];
+        self::assertSame(415, $this->http($student, 'PATCH', $path, $oversized, $header)->getStatusCode());
+        self::assertSame('pending', $this->db->fetchOne('SELECT status FROM study_activity WHERE id = ?', [self::OWN]));
+        // A rejected request does not consume the token.
+        self::assertSame(200, $this->http($student, 'PATCH', $path, ['status' => 'completed'], $header)->getStatusCode());
+    }
+
     public function testCodeOnlyAccountNeverSignsInWithPassword(): void
     {
         $guardian = $this->guardianJar('spec028-g1@example.invalid');
