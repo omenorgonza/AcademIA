@@ -7,3 +7,9 @@
 .DS_Store
 /frontend/playwright-report/
 /frontend/test-results/
+/backend/.env.*.local
+/.env.*
+*.pem
+*.key
+*.p12
+/backend/var/

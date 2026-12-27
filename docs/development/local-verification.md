@@ -1,7 +1,7 @@
 # AcademIA — Validación local sin GitHub Actions
 
 ## Por qué
-GitHub Actions está bloqueado por facturación/límite de gasto del propietario, no por los tests. Para desarrollar sin ese servicio, el proyecto ofrece una validación equivalente, ejecutada por una persona o agente con acceso a terminal local.
+Con el repositorio público, `checks` se ejecuta en cada PR y en cada push a `main`, y es el juez que usa el Equipo IA. Este script es la validación equivalente para quien quiera comprobarlo antes en local (persona o agente con acceso a terminal), o si GitHub Actions vuelve a no estar disponible.
 
 **No basta con subir código.** La norma de `AGENTS.md` sobre dos revisiones y pruebas completas sigue vigente. No se abren ni fusionan PR sin prueba verificable, aunque GitHub permita hacerlo.
 
