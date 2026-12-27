@@ -21,12 +21,16 @@ final readonly class ActivityService
     /** @param array<string,mixed> $data */
     public function create(string $actorId, string $familyId, array $data): ?string
     {
-        if (array_keys($data) !== ['subjectId', 'studentId', 'kind', 'title', 'dueDate']) {
+        // SPEC-026: optional trailing topicId (UUID or null); older clients omit it.
+        $fields = ['subjectId', 'studentId', 'kind', 'title', 'dueDate'];
+        if (array_keys($data) !== $fields && array_keys($data) !== [...$fields, 'topicId']) {
             throw new InvalidArgumentException('Unexpected activity fields.');
         }
+        $data['topicId'] ??= null;
 
-        foreach (['subjectId', 'studentId'] as $key) {
-            if (!is_string($data[$key]) || !$this->uuid($data[$key])) {
+        foreach (['subjectId', 'studentId', 'topicId'] as $key) {
+            if (($key !== 'topicId' || $data[$key] !== null)
+                && (!is_string($data[$key]) || !$this->uuid($data[$key]))) {
                 throw new InvalidArgumentException('Invalid reference.');
             }
         }

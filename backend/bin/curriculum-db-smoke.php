@@ -10,6 +10,7 @@ if (getenv('CI') !== 'true' || getenv('APP_ENV') !== 'test'
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+use AcademIA\Curriculum\CurriculumHasDependencies;
 use AcademIA\Infrastructure\Persistence\ConnectionFactory;
 use AcademIA\Infrastructure\Persistence\DbalCurriculumRepository;
 use AcademIA\Infrastructure\Persistence\DbalDemoStudentRepository;
@@ -58,6 +59,31 @@ try {
         ['subjectId' => $subject, 'studentId' => $demoStudent]);
     $check($enrolled === $subject, 'synthetic enrollment succeeds');
     $check(count($catalog->snapshot($a, $familyA)['topics'] ?? []) === 1, 'topic persisted');
+
+    // SPEC-026: rename, archive and dependency-aware deletion stay inside the family.
+    $check($catalog->update($b, $familyB, 'topic', $topic, ['archived' => true]) === null,
+        'foreign guardian cannot archive');
+    $check($catalog->update($studentActor, $familyA, 'topic', $topic, ['name' => 'Otro']) === null,
+        'student cannot rename');
+    $check($catalog->update($a, $familyA, 'topic', $topic, ['name' => 'Fracciones II']) === true, 'rename topic');
+    $check($catalog->update($a, $familyA, 'topic', $topic, ['archived' => true]) === true, 'archive topic');
+    $topics = array_column($catalog->snapshot($a, $familyA)['topics'] ?? [], null, 'id');
+    $check(($topics[$topic]['archived'] ?? null) === true && $topics[$topic]['name'] === 'Fracciones II',
+        'archived flag and new name exposed');
+    try {
+        $catalog->delete($a, $familyA, 'subject', $subject);
+        throw new RuntimeException('Subject with topics incorrectly deleted');
+    } catch (CurriculumHasDependencies) {
+        // Expected conflict.
+    }
+    $check($catalog->delete($b, $familyB, 'topic', $topic) === null, 'foreign guardian cannot delete');
+    $check($catalog->delete($a, $familyA, 'topic', $topic) === true, 'unused topic deleted');
+    $check($catalog->create($a, $familyA, 'topic', ['subjectId' => $subject, 'name' => 'Decimales']) !== null,
+        'active subject still accepts topics');
+    $check($catalog->update($a, $familyA, 'course', $course, ['archived' => true]) === true, 'archive course');
+    $check($catalog->create($a, $familyA, 'subject', ['courseId' => $course, 'name' => 'Nueva']) === null,
+        'archived course rejects new subjects');
+    $check($catalog->update($a, $familyA, 'course', $course, ['archived' => false]) === true, 'restore course');
 
     try {
         $catalog->create($a, $familyA, 'enrollment',

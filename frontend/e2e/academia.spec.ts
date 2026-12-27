@@ -489,3 +489,66 @@ test('SPEC-028: guardian activates access, student marks homework, guardian sees
     await replayContext.close();
   }
 });
+
+test('SPEC-026: guardian edits and archives a topic; selector hides it and the old activity stays', async ({ page }) => {
+  const n = 200 + Math.floor(Math.random() * 700);
+  const title = `Deber SPEC26 ${n}`;
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  async function post(csrfPath: string, path: string, data: Record<string, unknown>) {
+    const token = (await (await page.request.get(csrfPath)).json()).token;
+    const response = await page.request.post(path, { headers: { 'X-Academia-CSRF': token }, data });
+    expect(response.status()).toBe(201);
+    return response.json();
+  }
+  const catalog = `/api/families/${FAMILY_A}/curriculum`;
+  const { studentId } = await post('/api/auth/demo-student-csrf', `/api/families/${FAMILY_A}/demo-students`,
+    { alias: `Demo ${n}`, acknowledged: true });
+  const course = await post('/api/auth/curriculum-csrf', `${catalog}/course`, { name: `Curso SPEC26 ${n}` });
+  const subject = await post('/api/auth/curriculum-csrf', `${catalog}/subject`,
+    { courseId: course.id, name: `Lengua SPEC26 ${n}` });
+  const topic = await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Tema ${n}` });
+  await post('/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Tema libre ${n}` });
+  await post('/api/auth/curriculum-csrf', `${catalog}/enrollment`, { subjectId: subject.id, studentId });
+  await post('/api/auth/activity-csrf', `/api/families/${FAMILY_A}/activities`,
+    { subjectId: subject.id, studentId, kind: 'assignment', title, dueDate: '2099-12-30', topicId: topic.id });
+
+  // Open Actividades first with the topic selected, so the panel holds a catalog copy.
+  await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
+  await page.getByLabel('Asignatura', { exact: true }).selectOption({ label: `Lengua SPEC26 ${n}` });
+  const topics = page.getByLabel('Tema (opcional)', { exact: true });
+  await topics.selectOption({ label: `Tema ${n}` });
+
+  // Edit and archive the topic through React.
+  await page.getByLabel('Familia del catálogo').selectOption(FAMILY_A);
+  const view = page.getByRole('region', { name: 'Cursos y temarios guardados' });
+  await view.getByRole('button', { name: `Editar tema Tema ${n}`, exact: true }).click();
+  await view.getByLabel(`Nuevo nombre para Tema ${n}`).fill(`Tema editado ${n}`);
+  await view.getByRole('button', { name: 'Guardar nombre' }).click();
+  await expect(view.getByText(`Tema editado ${n}`, { exact: true })).toBeVisible();
+  await view.getByRole('button', { name: `Archivar tema Tema editado ${n}`, exact: true }).click();
+  await expect(view.getByText(`Tema editado ${n} (archivado)`, { exact: true })).toBeVisible();
+
+  // Deleting a topic used by an activity is refused (409) and nothing disappears.
+  await view.getByRole('button', { name: `Eliminar tema Tema editado ${n}`, exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Catálogo educativo familiar (demostración)' })
+    .getByRole('alert')).toContainText('No se puede eliminar');
+  await expect(view.getByText(`Tema editado ${n} (archivado)`, { exact: true })).toBeVisible();
+
+  // Without reselecting the family, the selector drops the archived topic and clears the choice.
+  await expect(page.getByLabel('Asignatura', { exact: true })).toHaveValue(subject.id);
+  await expect(topics).toHaveValue('');
+  await expect(topics.locator('option', { hasText: `Tema libre ${n}` })).toHaveCount(1);
+  await expect(topics.locator('option', { hasText: `Tema editado ${n}` })).toHaveCount(0);
+  const saved = page.getByRole('region', { name: 'Actividades guardadas' }).getByRole('article').filter({ hasText: title });
+  await expect(saved).toBeVisible();
+  await expect(saved.getByText(`Tema: Tema editado ${n} (archivado)`)).toBeVisible();
+
+  const listed = await (await page.request.get(`/api/families/${FAMILY_A}/activities`)).json();
+  expect(listed.activities.find((row: { title: string }) => row.title === title)?.topicId).toBe(topic.id);
+  const token = (await (await page.request.get('/api/auth/activity-csrf')).json()).token;
+  expect((await page.request.post(`/api/families/${FAMILY_A}/activities`, {
+    headers: { 'X-Academia-CSRF': token },
+    data: { subjectId: subject.id, studentId, kind: 'exam', title: `Nuevo ${n}`, dueDate: '2099-12-30', topicId: topic.id },
+  })).status()).toBe(404);
+});

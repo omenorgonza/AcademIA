@@ -52,6 +52,20 @@ final class ActivityServiceTest extends TestCase
         self::assertCount(4, $calls);
     }
 
+    public function testOptionalTopicIsForwardedOrNormalisedToNull(): void
+    {
+        $calls = [];
+        $service = $this->service($calls);
+        $base = ['subjectId' => self::UUID, 'studentId' => self::UUID,
+            'kind' => 'assignment', 'title' => 'Fracciones', 'dueDate' => '2027-02-28'];
+        $service->create('guardian', self::UUID, $base);
+        $service->create('guardian', self::UUID, $base + ['topicId' => null]);
+        $service->create('guardian', self::UUID, $base + ['topicId' => self::UUID]);
+        self::assertSame([null, null, self::UUID], array_map(
+            static fn (array $call): ?string => $call[3]['topicId'], $calls,
+        ));
+    }
+
     #[DataProvider('invalidCreation')]
     public function testRejectsInvalidCreation(array $payload): void
     {
@@ -80,6 +94,9 @@ final class ActivityServiceTest extends TestCase
         yield 'bad date' => [array_replace($base, ['dueDate' => '2027-02-30'])];
         yield 'wrong date format' => [array_replace($base, ['dueDate' => '02/28/2027'])];
         yield 'date outside range' => [array_replace($base, ['dueDate' => '2101-01-01'])];
+        yield 'bad topic' => [$base + ['topicId' => 'bad']];
+        yield 'topic as number' => [$base + ['topicId' => 7]];
+        yield 'topic before subject' => [['topicId' => self::UUID] + $base];
     }
 
     #[DataProvider('invalidStatus')]

@@ -1,11 +1,16 @@
 import React from 'react';
 import type { FamilyContext } from './families';
 import { listDemoStudents, type DemoStudent } from './demo-students';
-import { createCurriculumEntry, getCurriculum, type Curriculum } from './curriculum';
+import { CurriculumEntry } from './CurriculumEntry';
+import {
+  activeSubjects, createCurriculumEntry, deleteCurriculumEntry, getCurriculum, updateCurriculumEntry,
+  type Curriculum, type EditableKind,
+} from './curriculum';
 
 const empty: Curriculum = { courses: [], subjects: [], topics: [], enrollments: [] };
 
-export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
+export function CurriculumPanel({ families, onCatalogChange }:
+  { families: FamilyContext[]; onCatalogChange?: () => void }) {
   const guardians = families.filter(family => family.role === 'guardian');
   const [familyId, setFamilyId] = React.useState('');
   const [catalog, setCatalog] = React.useState<Curriculum>(empty);
@@ -51,6 +56,7 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
     setNotice('');
     try {
       await createCurriculumEntry(familyId, kind, payload);
+      onCatalogChange?.();
       const result = await getCurriculum(familyId);
       setCatalog(result);
       setNotice(kind === 'enrollment' ? 'Asignatura vinculada al perfil ficticio.'
@@ -64,6 +70,36 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
       setBusy(false);
     }
   }
+
+  // Rename, archive/restore or delete, then reload and drop selections that are no longer usable.
+  async function change(action: () => Promise<void>, success: string): Promise<boolean> {
+    if (busy || !familyId || !loaded) return false;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await action();
+      onCatalogChange?.();
+      const result = await getCurriculum(familyId);
+      setCatalog(result);
+      if (!result.courses.some(course => course.id === courseId && !course.archived)) setCourseId('');
+      if (!activeSubjects(result).some(subject => subject.id === subjectId)) setSubjectId('');
+      setNotice(success);
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se ha podido actualizar el catálogo.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const entry = (kind: EditableKind, item: { id: string; name: string; archived: boolean }) =>
+    <CurriculumEntry kind={kind} name={item.name} archived={item.archived} busy={busy}
+      onRename={name => change(() => updateCurriculumEntry(familyId, kind, item.id, { name }), 'Nombre actualizado.')}
+      onArchive={archived => { void change(() => updateCurriculumEntry(familyId, kind, item.id, { archived }),
+        archived ? 'Archivado: ya no se ofrece para nuevas actividades.' : 'Elemento restaurado.'); }}
+      onDelete={() => { void change(() => deleteCurriculumEntry(familyId, kind, item.id), 'Elemento eliminado.'); }}/>;
 
   if (guardians.length === 0) return null;
   return <section aria-labelledby="curriculum-heading">
@@ -94,7 +130,8 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
         <select id="curriculum-course" value={courseId} required disabled={busy}
           onChange={event => { setCourseId(event.target.value); setSubjectId(''); }}>
           <option value="">Selecciona un curso</option>
-          {catalog.courses.map(course => <option key={course.id} value={course.id}>{course.name}</option>)}
+          {catalog.courses.filter(course => !course.archived).map(course =>
+            <option key={course.id} value={course.id}>{course.name}</option>)}
         </select>
         <label htmlFor="curriculum-subject-name">Nombre de la asignatura</label>
         <input id="curriculum-subject-name" maxLength={80} value={subjectName}
@@ -106,7 +143,7 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
         <select id="curriculum-subject" value={subjectId} required disabled={busy}
           onChange={event => setSubjectId(event.target.value)}>
           <option value="">Selecciona una asignatura</option>
-          {catalog.subjects.filter(subject => subject.courseId === courseId).map(subject =>
+          {activeSubjects(catalog).filter(subject => subject.courseId === courseId).map(subject =>
             <option key={subject.id} value={subject.id}>{subject.name}</option>)}
         </select>
         <label htmlFor="curriculum-topic-name">Nombre del tema</label>
@@ -131,12 +168,12 @@ export function CurriculumPanel({ families }: { families: FamilyContext[] }) {
         {catalog.courses.length === 0 && <p>Todavía no hay cursos.</p>}
         {catalog.courses.map(course => <article key={course.id} className="activity">
           <div className="activity-details">
-            <b>{course.name}</b>
+            {entry('course', course)}
             {catalog.subjects.filter(subject => subject.courseId === course.id).map(subject =>
               <div key={subject.id}>
-                <strong>{subject.name}</strong>
+                {entry('subject', subject)}
                 {catalog.topics.filter(topic => topic.subjectId === subject.id).map(topic =>
-                  <span key={topic.id}>{topic.name}</span>)}
+                  <React.Fragment key={topic.id}>{entry('topic', topic)}</React.Fragment>)}
                 {catalog.enrollments.filter(item => item.subjectId === subject.id).map(item =>
                   <span key={item.studentId}>Vinculado a {students.find(student =>
                     student.studentId === item.studentId)?.alias ?? 'Demo'}</span>)}

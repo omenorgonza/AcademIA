@@ -55,3 +55,24 @@ test('rejects invalid server response and malformed CSRF before mutations', asyn
   const badCsrf = load(async () => reply(200, { token: 'bad' }));
   await assert.rejects(badCsrf.setActivityStatus(family, id, 'completed'), /seguridad/);
 });
+
+test('SPEC-026: optional topic is sent last and validated in both directions', async () => {
+  const calls = [];
+  const row = { id, subjectId: id, studentId: id, topicId: id, kind: 'exam',
+    title: 'Repaso', dueDate: '2027-02-15', status: 'pending' };
+  const api = load(async (path, options) => {
+    calls.push([path, options]);
+    return path.endsWith('csrf') ? reply(200, { token: csrf }) : reply(200, { activities: [row] });
+  });
+  await api.addActivity(family, {
+    subjectId: id, studentId: id, kind: 'assignment', title: 'Ejercicios', dueDate: '2027-02-15', topicId: id,
+  });
+  assert.deepEqual(Object.keys(JSON.parse(calls[1][1].body)),
+    ['subjectId', 'studentId', 'kind', 'title', 'dueDate', 'topicId']);
+  assert.equal((await api.listActivities(family))[0].topicId, id);
+  await assert.rejects(api.addActivity(family, {
+    subjectId: id, studentId: id, kind: 'exam', title: 'X', dueDate: '2027-02-15', topicId: 'bad',
+  }), /inválidos/);
+  const forged = load(async () => reply(200, { activities: [{ ...row, topicId: 'x' }] }));
+  await assert.rejects(forged.listActivities(family), /inválida/);
+});

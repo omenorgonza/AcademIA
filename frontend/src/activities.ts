@@ -6,6 +6,7 @@ export type Activity = {
   title: string;
   dueDate: string;
   status: 'pending' | 'completed';
+  topicId?: string | null;
 };
 export type NewActivity = Omit<Activity, 'id' | 'status'>;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +21,9 @@ function isActivity(value: unknown): value is Activity {
     && (item.kind === 'assignment' || item.kind === 'exam')
     && typeof item.title === 'string'
     && typeof item.dueDate === 'string' && date.test(item.dueDate)
-    && (item.status === 'pending' || item.status === 'completed');
+    && (item.status === 'pending' || item.status === 'completed')
+    && (item.topicId === undefined || item.topicId === null
+      || (typeof item.topicId === 'string' && uuid.test(item.topicId)));
 }
 
 export async function listActivities(familyId: string): Promise<Activity[]> {
@@ -68,13 +71,16 @@ export async function addActivity(familyId: string, activity: NewActivity): Prom
   if (!uuid.test(activity.subjectId) || !uuid.test(activity.studentId)
       || !['assignment', 'exam'].includes(activity.kind)
       || typeof activity.title !== 'string'
-      || !date.test(activity.dueDate)) throw new Error('Datos de actividad inválidos.');
+      || !date.test(activity.dueDate)
+      || (activity.topicId && !uuid.test(activity.topicId))) throw new Error('Datos de actividad inválidos.');
+  // topicId is optional and goes last, as the API expects; omitted when no topic is chosen.
   await mutate(familyId, '', 'POST', {
     subjectId: activity.subjectId,
     studentId: activity.studentId,
     kind: activity.kind,
     title: activity.title,
     dueDate: activity.dueDate,
+    ...(activity.topicId ? { topicId: activity.topicId } : {}),
   });
 }
 
