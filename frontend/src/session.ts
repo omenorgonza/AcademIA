@@ -2,7 +2,8 @@
  * Same-origin Symfony API client. Vite proxies /api only in development.
  * Never persist passwords, cookies or user IDs to browser storage.
  */
-export type Session = { authenticated: true; userId: string };
+/** studentAccess marks a code-only student session (SPEC-028); the server enforces it anyway. */
+export type Session = { authenticated: true; userId: string; studentAccess: boolean };
 
 export type Credentials = { email: string; password: string };
 
@@ -33,7 +34,11 @@ export async function fetchSession(signal?: AbortSignal): Promise<Session | null
     throw new Error('Respuesta de sesión no válida.');
   }
 
-  return { authenticated: true, userId: payload.userId };
+  return {
+    authenticated: true,
+    userId: payload.userId,
+    studentAccess: 'studentAccess' in payload && payload.studentAccess === true,
+  };
 }
 
 export async function signIn(credentials: Credentials): Promise<Session> {

@@ -66,6 +66,18 @@ final class DbalUserProviderTest extends TestCase
         $this->provider->refreshUser($user);
     }
 
+    public function testCodeOnlyStudentAccountLoadsByIdOnlyAndCarriesStudentRole(): void
+    {
+        $id = '00000000-0000-4000-8000-000000000982';
+        $this->connection->insert('app_user', [
+            'id' => $id, 'email' => $id . '@student-access.example.invalid', 'password_hash' => 'fake-hash-test-only',
+        ]);
+
+        self::assertSame(['ROLE_USER', 'ROLE_STUDENT'], $this->provider->loadUserByIdentifier($id)->getRoles());
+        $this->expectException(UserNotFoundException::class);
+        $this->provider->loadUserByIdentifier($id . '@Student-Access.example.invalid');
+    }
+
     public function testUnrecognizedIdentifierFailsClosed(): void
     {
         $this->expectException(UserNotFoundException::class);

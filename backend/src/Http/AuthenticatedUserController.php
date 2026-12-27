@@ -24,6 +24,10 @@ final readonly class AuthenticatedUserController
             return new JsonResponse(['error' => 'unauthorized'], 401);
         }
 
-        return new JsonResponse(['authenticated' => true, 'userId' => $user->getUserIdentifier()]);
+        return new JsonResponse([
+            'authenticated' => true,
+            'userId' => $user->getUserIdentifier(),
+            'studentAccess' => in_array('ROLE_STUDENT', $user->getRoles(), true),
+        ]);
     }
 }

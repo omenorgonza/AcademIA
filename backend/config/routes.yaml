@@ -134,3 +134,49 @@ api_tutor_explain:
   methods: [POST]
   requirements:
     familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+# SPEC-028: code-only sessions for synthetic Demo N students.
+api_student_access_csrf:
+  path: /api/auth/student-access-csrf
+  controller: AcademIA\Http\SessionCsrfTokenController
+  methods: [GET]
+  defaults: { sessionKey: academia.student_access_csrf }
+
+api_student_access:
+  path: /api/families/{familyId}/demo-students/{studentId}/access
+  controller: AcademIA\Http\StudentAccessController
+  methods: [POST, DELETE]
+  requirements:
+    familyId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+    studentId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
+api_student_access_redeem:
+  path: /api/auth/student-access
+  controller: AcademIA\Http\StudentAccessRedeemController
+  methods: [POST]
+
+api_student_csrf:
+  path: /api/auth/student-csrf
+  controller: AcademIA\Http\SessionCsrfTokenController
+  methods: [GET]
+  defaults: { sessionKey: academia.student_csrf }
+
+api_student_overview:
+  path: /api/student/overview
+  controller: AcademIA\Http\StudentSessionController
+  methods: [GET]
+  defaults: { view: overview }
+
+api_student_plan:
+  path: /api/student/weekly-plan
+  controller: AcademIA\Http\StudentSessionController
+  methods: [GET]
+  defaults: { view: plan }
+
+api_student_activity:
+  path: /api/student/activities/{activityId}
+  controller: AcademIA\Http\StudentSessionController
+  methods: [PATCH]
+  defaults: { view: activity }
+  requirements:
+    activityId: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'

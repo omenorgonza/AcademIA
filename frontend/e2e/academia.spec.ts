@@ -425,3 +425,67 @@ test('student and foreign-family guardians cannot access activity data; mutation
   });
   expect(massAssignment.status()).toBe(400);
 });
+
+test('SPEC-028: guardian activates access, student marks homework, guardian sees it and revokes', async ({ page, browser }) => {
+  // Random Demo N keeps a CI retry from colliding with the first attempt's rows.
+  const n = 200 + Math.floor(Math.random() * 700);
+  const title = `Deber de fracciones ${n}`;
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  async function post(csrfPath: string, path: string, data: Record<string, unknown>) {
+    const token = (await (await page.request.get(csrfPath)).json()).token;
+    const response = await page.request.post(path, { headers: { 'X-Academia-CSRF': token }, data });
+    expect(response.status()).toBe(201);
+    return response.json();
+  }
+  const { studentId } = await post('/api/auth/demo-student-csrf', `/api/families/${FAMILY_A}/demo-students`,
+    { alias: `Demo ${n}`, acknowledged: true });
+  const course = await post('/api/auth/curriculum-csrf', `/api/families/${FAMILY_A}/curriculum/course`, { name: `Curso ${n}` });
+  const subject = await post('/api/auth/curriculum-csrf', `/api/families/${FAMILY_A}/curriculum/subject`,
+    { courseId: course.id, name: `Mates ${n}` });
+  await post('/api/auth/curriculum-csrf', `/api/families/${FAMILY_A}/curriculum/enrollment`, { subjectId: subject.id, studentId });
+  const activity = await post('/api/auth/activity-csrf', `/api/families/${FAMILY_A}/activities`,
+    { subjectId: subject.id, studentId, kind: 'assignment', title, dueDate: '2099-12-31' });
+
+  await page.getByLabel('Familia para pruebas').selectOption(FAMILY_A);
+  const demo = page.getByRole('article').filter({ hasText: `Demo ${n}` });
+  await demo.getByRole('button', { name: 'Activar acceso del alumno' }).click();
+  const code = (await demo.getByLabel('Código de acceso del alumno').textContent()) ?? '';
+  expect(code).toMatch(/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/);
+
+  const studentContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' });
+  const replayContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' });
+  try {
+    const student = await studentContext.newPage();
+    await student.goto('/');
+    await student.getByLabel('Código de acceso del alumno').fill(code);
+    await student.getByRole('button', { name: 'Entrar como alumno' }).click();
+    await expect(student.getByRole('heading', { name: `Hola, Demo ${n}` })).toBeVisible();
+    await expect(student.getByRole('region', { name: 'Tu plan de esta semana' }).getByText(title)).toBeVisible();
+
+    const own = student.getByRole('region', { name: 'Tus deberes y exámenes' })
+      .getByRole('article').filter({ hasText: title });
+    await own.getByRole('button', { name: 'Marcar como hecho' }).click();
+    await expect(own.getByText('Hecho', { exact: true })).toBeVisible();
+
+    // One-time code, tutor actions and CSRF-less mutations are all refused.
+    expect((await replayContext.request.post('/api/auth/student-access', { data: { code } })).status()).toBe(401);
+    expect((await student.request.get(`/api/families/${FAMILY_A}/activities`)).status()).toBe(404);
+    expect((await student.request.get(`/api/families/${FAMILY_A}/demo-students`)).status()).toBe(404);
+    expect((await student.request.patch(`/api/student/activities/${activity.id}`,
+      { data: { status: 'pending' } })).status()).toBe(403);
+
+    await page.getByLabel('Familia de actividades').selectOption(FAMILY_A);
+    const saved = page.getByRole('region', { name: 'Actividades guardadas' }).getByRole('article').filter({ hasText: title });
+    await expect(saved.getByText('Realizada')).toBeVisible();
+
+    await demo.getByRole('button', { name: 'Revocar acceso' }).click();
+    await expect(demo.getByRole('status')).toContainText('Acceso revocado');
+    expect((await student.request.get('/api/student/overview')).status()).toBe(401);
+    await student.reload();
+    await expect(student.getByRole('heading', { name: 'Aprender con un plan claro.' })).toBeVisible();
+  } finally {
+    await studentContext.close();
+    await replayContext.close();
+  }
+});

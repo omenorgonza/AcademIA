@@ -1,0 +1,5 @@
+# In-process HTTP tests (new Kernel('phpunit')): PHPUnit's CLI output rules out native sessions.
+framework:
+  test: true
+  session:
+    storage_factory_id: session.storage.factory.mock_file

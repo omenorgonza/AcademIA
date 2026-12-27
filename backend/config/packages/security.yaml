@@ -22,4 +22,5 @@ security:
   access_control:
     - { path: '^/api/health$', roles: PUBLIC_ACCESS }
     - { path: '^/api/auth/login$', roles: PUBLIC_ACCESS }
+    - { path: '^/api/auth/student-access$', roles: PUBLIC_ACCESS }
     - { path: '^/api', roles: ROLE_USER }
