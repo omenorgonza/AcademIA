@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
 const FAMILY_A = '00000000-0000-4000-8000-000000000713';
@@ -210,7 +211,8 @@ test('guardian creates and deletes synthetic student with explicit acknowledgeme
   });
   expect(crossFamily.status()).toBe(404);
 
-  await item.getByRole('button', { name: 'Eliminar' }).click();
+  // exact: SPEC-032 adds «Eliminar todos los datos de Demo 17» to the same profile.
+  await item.getByRole('button', { name: 'Eliminar', exact: true }).click();
   await expect(item).toHaveCount(0);
   const after = await page.request.get(`/api/families/${FAMILY_A}/demo-students`);
   expect((await after.json()).students).toEqual([]);
@@ -781,6 +783,88 @@ test('SPEC-030: guardian sees progress and overrides a correction; the student s
     await expect(student.getByText('e2e-guardian@example.invalid')).toHaveCount(0);
     await expect(own).toContainText('Correcciones revisadas por el tutor: 1 · anuladas por el tutor: 1');
     await expect(own).toContainText('Criterios conseguidos: sin criterios');
+  } finally {
+    await studentContext.close();
+  }
+});
+
+test('SPEC-032: guardian exports every datum of a synthetic student and then erases them all', async ({ page, browser }) => {
+  const n = 200 + Math.floor(Math.random() * 700);
+  const note = `Nota privada SPEC32 ${n}`;
+  const answer = 'Una proporción compara dos cantidades que cambian a la vez. Por ejemplo, 2 lápices cuestan 4 euros y 4 cuestan 8.';
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+
+  async function send(method: 'post' | 'put' | 'patch', csrfPath: string, path: string, data?: Record<string, unknown>) {
+    const token = (await (await page.request.get(csrfPath)).json()).token;
+    const response = await page.request[method](path, { headers: { 'X-Academia-CSRF': token }, data });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  }
+  const catalog = `/api/families/${FAMILY_A}/curriculum`;
+  const { studentId } = await send('post', '/api/auth/demo-student-csrf', `/api/families/${FAMILY_A}/demo-students`,
+    { alias: `Demo ${n}`, acknowledged: true });
+  const course = await send('post', '/api/auth/curriculum-csrf', `${catalog}/course`, { name: `Curso SPEC32 ${n}` });
+  const subject = await send('post', '/api/auth/curriculum-csrf', `${catalog}/subject`,
+    { courseId: course.id, name: `Mates SPEC32 ${n}` });
+  const topic = await send('post', '/api/auth/curriculum-csrf', `${catalog}/topic`, { subjectId: subject.id, name: `Razones ${n}` });
+  await send('post', '/api/auth/curriculum-csrf', `${catalog}/enrollment`, { subjectId: subject.id, studentId });
+  await send('patch', '/api/auth/curriculum-csrf', `${catalog}/topic/${topic.id}`, { validated: true });
+  const activity = await send('post', '/api/auth/activity-csrf', `/api/families/${FAMILY_A}/activities`,
+    { subjectId: subject.id, studentId, kind: 'assignment', title: `Deber SPEC32 ${n}`, dueDate: '2099-12-30' });
+  await send('put', '/api/auth/activity-csrf', `/api/families/${FAMILY_A}/activities/${activity.id}/note`, { note });
+  const { code } = await send('post', '/api/auth/student-access-csrf', `/api/families/${FAMILY_A}/demo-students/${studentId}/access`);
+  const profilePath = `/api/families/${FAMILY_A}/demo-students/${studentId}`;
+
+  const studentContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' });
+  try {
+    // The student answers one exercise; it reads its own data (logged) but never the export.
+    const student = studentContext.request;
+    expect((await student.post('/api/auth/student-access', { data: { code } })).status()).toBe(200);
+    const studentToken = async () => (await (await student.get('/api/auth/student-csrf')).json()).token;
+    const proposed = await (await student.post('/api/student/exercises',
+      { headers: { 'X-Academia-CSRF': await studentToken() }, data: { topicId: topic.id } })).json();
+    expect((await student.post(`/api/student/exercises/${proposed.id}/answer`,
+      { headers: { 'X-Academia-CSRF': await studentToken() }, data: { answer } })).status()).toBe(200);
+    expect((await student.get('/api/student/progress')).status()).toBe(200);
+    expect((await student.get(`${profilePath}/export`)).status()).toBe(404);
+    expect((await page.request.get(`/api/families/${FAMILY_B}/demo-students/${studentId}/export`)).status()).toBe(404);
+
+    // The guardian downloads the export from React.
+    await page.getByLabel('Familia para pruebas').selectOption(FAMILY_A);
+    const demo = page.getByRole('region', { name: 'Perfiles de alumnos ficticios (desarrollo)' })
+      .getByRole('article').filter({ hasText: `Demo ${n}` }).first();
+    const privacy = demo.getByRole('group', { name: `Privacidad de Demo ${n}` });
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      privacy.getByRole('button', { name: `Exportar datos de Demo ${n}`, exact: true }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(`academia-demo-${n}.json`);
+    const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+    expect(exported.student).toMatchObject({ id: studentId, alias: `Demo ${n}` });
+    expect(exported.activities.map((item: { note: string }) => item.note)).toEqual([note]);
+    expect(exported.exercises.map((item: { answer: string }) => item.answer)).toEqual([answer]);
+    expect(exported.accessLog).toContainEqual(expect.objectContaining({ resource: 'progress', actorRole: 'student' }));
+    expect(JSON.stringify(exported)).not.toContain(FAMILY_B);
+    await expect(privacy.getByRole('status')).toContainText('Exportación descargada: 1 actividades y 1 ejercicios.');
+
+    // Erasure needs the privacy CSRF token and the alias typed exactly.
+    expect((await page.request.post(`${profilePath}/erasure`, { data: { confirm: `Demo ${n}` } })).status()).toBe(403);
+    await privacy.getByRole('button', { name: `Eliminar todos los datos de Demo ${n}`, exact: true }).click();
+    const erase = privacy.getByRole('button', { name: 'Eliminar definitivamente' });
+    await privacy.getByLabel(`Escribe «Demo ${n}» para confirmar`).fill(`Demo ${n + 1}`);
+    await expect(erase).toBeDisabled();
+    await privacy.getByLabel(`Escribe «Demo ${n}» para confirmar`).fill(`Demo ${n}`);
+    await erase.click();
+    await expect(page.getByRole('status').filter({ hasText: `Todos los datos de Demo ${n} se han eliminado` })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Perfiles de alumnos ficticios (desarrollo)' })
+      .getByRole('article').filter({ hasText: `Demo ${n}` })).toHaveCount(0);
+
+    // Nothing remains reachable: export, the activity and its note, and the student's session.
+    expect((await page.request.get(`${profilePath}/export`)).status()).toBe(404);
+    const listed = await (await page.request.get(`/api/families/${FAMILY_A}/activities`)).json();
+    expect(listed.activities.some((item: { id: string }) => item.id === activity.id)).toBe(false);
+    expect((await page.request.get(`/api/families/${FAMILY_A}/activities/${activity.id}/note`)).status()).toBe(404);
+    expect((await student.get('/api/student/overview')).status()).toBe(401);
   } finally {
     await studentContext.close();
   }

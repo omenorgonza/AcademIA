@@ -9,6 +9,7 @@ import { CurriculumPanel } from './CurriculumPanel';
 import { ActivityPanel } from './ActivityPanel';
 import { StudentAccessControls } from './StudentAccessControls';
 import { StudentProgressPanel } from './StudentProgressPanel';
+import { StudentPrivacyControls } from './StudentPrivacyControls';
 import { StudentCodeLogin, StudentHome } from './StudentHome';
 import './styles.css';
 
@@ -289,6 +290,17 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
     }
   }
 
+  // SPEC-032: the profile and every row of it are gone; refresh the list.
+  async function erasedDemoStudent(alias: string) {
+    setDemoError('');
+    try {
+      setDemoStudents(await listDemoStudents(demoFamily));
+      setDemoStatus(`Todos los datos de ${alias} se han eliminado de la base de datos.`);
+    } catch (cause) {
+      setDemoError(cause instanceof Error ? cause.message : 'No se pudieron consultar los perfiles ficticios.');
+    }
+  }
+
   async function logout() {
     if (busy) return;
     setBusy(true);
@@ -417,6 +429,8 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
                     <span className="activity-details"><b>{student.alias}</b><span>Datos exclusivamente ficticios</span></span>
                     <StudentAccessControls familyId={demoFamily} studentId={student.studentId}/>
                     <StudentProgressPanel familyId={demoFamily} studentId={student.studentId} alias={student.alias}/>
+                    <StudentPrivacyControls familyId={demoFamily} studentId={student.studentId} alias={student.alias}
+                      onErased={() => { void erasedDemoStudent(student.alias); }}/>
                     <button className="button secondary" type="button" disabled={demoBusy}
                       onClick={() => { void removeDemoStudent(student.studentId); }}>Eliminar</button>
                   </article>)}
