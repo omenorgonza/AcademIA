@@ -47,3 +47,9 @@ php -r '
   }
 '
 echo "Initial guardian bootstrap smoke passed: atomic creation and second-bootstrap denial."
+
+# SPEC-035: checks.yml is outside that issue's scope, so the backend job runs the demo
+# recovery test here; verify-local.sh calls it as its own step.
+if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+  env -u DATABASE_URL bash ../scripts/demo-recovery-test.sh
+fi

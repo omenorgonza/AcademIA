@@ -119,4 +119,12 @@ php backend/bin/curriculum-db-smoke.php
 php backend/bin/activity-db-smoke.php
 (cd frontend && npx playwright install chromium && npm run test:e2e)
 
+echo "[7b/8] Protected demo recovery test (own throw-away cluster, synthetic data)"
+if [[ "$mode" == "--local-postgres" ]] \
+  || [[ -n "$(find /usr/lib/postgresql -mindepth 3 -maxdepth 3 -name initdb -type f 2>/dev/null)" ]]; then
+  env -u DATABASE_URL bash scripts/demo-recovery-test.sh
+else
+  echo "SKIPPED: demo recovery test needs PostgreSQL server tools (CI runs it in the backend job)."
+fi
+
 echo "[8/8] All verification steps PASSED. The disposable database will now be deleted."

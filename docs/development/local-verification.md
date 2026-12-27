@@ -39,7 +39,7 @@ unset DATABASE_URL COMPOSE_PROJECT_NAME
 bash scripts/verify-local.sh
 ```
 
-El script instala dependencias, comprueba sintaxis PHP, arranca PostgreSQL desechable (contenedor Docker o clúster local aislado) con puerto aleatorio, prepara `academia_test`, ejecuta PHPUnit, HTTP smokes, frontend build/tests y prepara otra base `academia_e2e` con datos **exclusivamente sintéticos**. Termina con pruebas adversariales y Playwright Chromium.
+El script instala dependencias, comprueba sintaxis PHP, arranca PostgreSQL desechable (contenedor Docker o clúster local aislado) con puerto aleatorio, prepara `academia_test`, ejecuta PHPUnit, HTTP smokes, frontend build/tests y prepara otra base `academia_e2e` con datos **exclusivamente sintéticos**. Termina con pruebas adversariales, Playwright Chromium y la prueba de recuperación de la [demo protegida](protected-demo.md), que en modo Docker se omite con aviso si faltan los binarios de servidor PostgreSQL.
 
 **Seguridad:** no se conecta a ninguna BD preexistente, usa puerto local aleatorio, no monta volúmenes persistentes y elimina el proyecto Docker o el clúster temporal al terminar, incluso si una comprobación falla. Rechaza `DATABASE_URL` o `COMPOSE_PROJECT_NAME` preexistentes para evitar confusiones. Los scripts antiguos autorizados solo para CI reciben `CI=true` de este ejecutor, sobre bases temporales cuyos nombres están protegidos por sus propios guards.
 
