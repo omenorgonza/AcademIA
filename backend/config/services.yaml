@@ -79,8 +79,16 @@ services:
 
   AcademIA\Planning\WeeklyPlanner: ~
 
+  # SPEC-031: offline by default; local Ollama only with ACADEMIA_TUTOR_PROVIDER=ollama-local in dev/test.
   AcademIA\Tutoring\TutorProvider:
-    alias: AcademIA\Tutoring\OfflineDemoTutorProvider
+    factory: ['@AcademIA\Infrastructure\Tutoring\TutorProviderSelector', 'select']
+
+  AcademIA\Infrastructure\Tutoring\TutorProviderSelector: ~
+
+  AcademIA\Infrastructure\Tutoring\LocalHttpTransport:
+    alias: AcademIA\Infrastructure\Tutoring\SocketLocalHttpTransport
+
+  AcademIA\Infrastructure\Tutoring\SocketLocalHttpTransport: ~
 
   AcademIA\Tutoring\OfflineDemoTutorProvider: ~
 
