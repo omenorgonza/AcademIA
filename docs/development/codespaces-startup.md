@@ -21,7 +21,9 @@ In another terminal:
 ```bash
 cd /workspaces/AcademIA/backend
 composer install
-php -S 0.0.0.0:8000 -t public public/index.php
+APP_ENV=dev php -S 0.0.0.0:8000 -t public public/index.php
 ```
+
+Since SPEC-038 the API defaults to `prod` with debug off. Set `APP_ENV=dev` (or `test`) explicitly for local work. In `prod`, `APP_DEBUG=1` or any pilot flag (`ACADEMIA_ALLOW_SYNTHETIC_STUDENTS`, `ACADEMIA_ALLOW_INITIAL_GUARDIAN`) makes the API refuse to start (HTTP 503, reason in the PHP error log).
 
 Open ports 5173 (React) and 8000 (Symfony) in the Ports pane, keeping both **Private**. Verify the API at `/api/health`. The current frontend is a demonstration with fictitious data. Do not upload real minors' information.
