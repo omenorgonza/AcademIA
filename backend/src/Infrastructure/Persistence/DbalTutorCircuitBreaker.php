@@ -11,7 +11,8 @@ use InvalidArgumentException;
 /**
  * Persistent circuit breaker. The provider key contains no tenant or student data.
  * After three successive failures, block for 60 seconds. A leased recovery
- * probe remains latched until feedback arrives. A successful response resets
+ * probe remains latched until feedback arrives or its signal deadline passes
+ * (then it counts as failed; see DbalTutorProviderLease). A successful response resets
  * the counter; a failed probe renews the cooldown.
  *
  * This is NOT a network timeout. Generic provider-only feedback deliberately
@@ -27,10 +28,15 @@ final readonly class DbalTutorCircuitBreaker implements TutorCircuitBreaker
     public function canAttempt(string $providerKey): bool
     {
         self::validateKey($providerKey);
+        // A silent probe blocks only until its deadline plus cooldown (SPEC-041, A-05).
         $blocked = $this->db->fetchOne(
-            'SELECT (blocked_until IS NOT NULL AND blocked_until > NOW())
-                    OR probe_lease_id IS NOT NULL
-             FROM tutor_provider_circuit WHERE provider_key = :key',
+            'SELECT (c.blocked_until IS NOT NULL AND c.blocked_until > NOW())
+                    OR (c.probe_lease_id IS NOT NULL
+                        AND COALESCE(l.acquired_at + ' . DbalTutorProviderLease::PROBE_SILENT_REOPEN . ',
+                            NOW()) > NOW())
+               FROM tutor_provider_circuit c
+               LEFT JOIN tutor_provider_lease l ON l.lease_id = c.probe_lease_id
+              WHERE c.provider_key = :key',
             ['key' => $providerKey],
         );
 

@@ -7,6 +7,7 @@ namespace AcademIA\Tests\Infrastructure\Persistence;
 use AcademIA\Infrastructure\Persistence\ConnectionFactory;
 use AcademIA\Infrastructure\Persistence\DbalTutorCircuitBreaker;
 use AcademIA\Infrastructure\Persistence\DbalTutorProviderLease;
+use AcademIA\Infrastructure\Persistence\DbalTutorProviderLeaseRetention;
 use AcademIA\Infrastructure\Persistence\DbalTutorProviderProbeOutcome;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DbalException;
@@ -50,14 +51,12 @@ final class DbalTutorProviderConcurrencyTest extends TestCase
         }
 
         // Failures must not leave test-only provider data in the shared DB.
-        $this->first->executeStatement(
-            'DELETE FROM tutor_provider_lease WHERE provider_key = :key',
-            ['key' => $this->provider],
-        );
-        $this->first->executeStatement(
-            'DELETE FROM tutor_provider_circuit WHERE provider_key = :key',
-            ['key' => $this->provider],
-        );
+        foreach (['tutor_provider_lease_id', 'tutor_provider_lease', 'tutor_provider_circuit'] as $table) {
+            $this->first->executeStatement(
+                "DELETE FROM {$table} WHERE provider_key IN (:key, :other)",
+                ['key' => $this->provider, 'other' => $this->provider . '-b'],
+            );
+        }
         $this->second->close();
         $this->first->close();
     }
@@ -126,6 +125,74 @@ final class DbalTutorProviderConcurrencyTest extends TestCase
         $this->first->commit();
         self::assertTrue($outcomes->resolve($this->provider, $lease, true));
         self::assertFalse($outcomes->resolve($this->provider, $lease, true));
+    }
+
+    public function testSilentProbeRecoveryGrantsASingleNewProbeUnderContention(): void
+    {
+        $this->openAndCool();
+        $leases1 = new DbalTutorProviderLease($this->first);
+        $leases2 = new DbalTutorProviderLease($this->second);
+        self::assertTrue($leases1->acquire($this->provider, self::id(30)));
+        // Simulated clock: the probe never reported and its whole window has passed.
+        $this->first->executeStatement(
+            "UPDATE tutor_provider_lease SET acquired_at = NOW() - INTERVAL '121 seconds',
+                    expires_at = NOW() - INTERVAL '106 seconds'
+              WHERE lease_id = :lease",
+            ['lease' => self::id(30)],
+        );
+
+        $this->first->beginTransaction();
+        self::assertTrue($leases1->acquire($this->provider, self::id(31)));
+        self::assertLockTimeout(function () use ($leases2): void {
+            $leases2->acquire($this->provider, self::id(32));
+        });
+        $this->first->commit();
+
+        self::assertFalse($leases2->acquire($this->provider, self::id(32)));
+        self::assertFalse((new DbalTutorCircuitBreaker($this->second))->canAttempt($this->provider));
+        $outcomes = new DbalTutorProviderProbeOutcome($this->second);
+        self::assertFalse($outcomes->resolve($this->provider, self::id(30), true));
+        self::assertTrue($outcomes->resolve($this->provider, self::id(31), true));
+    }
+
+    public function testSameLeaseIdCannotBeGrantedToTwoProvidersConcurrently(): void
+    {
+        $leases1 = new DbalTutorProviderLease($this->first);
+        $leases2 = new DbalTutorProviderLease($this->second);
+        $other = $this->provider . '-b';
+
+        $this->first->beginTransaction();
+        self::assertTrue($leases1->acquire($this->provider, self::id(40)));
+        self::assertLockTimeout(function () use ($leases2, $other): void {
+            $leases2->acquire($other, self::id(40));
+        });
+        $this->first->commit();
+
+        self::assertFalse($leases2->acquire($other, self::id(40)));
+        self::assertTrue($leases2->acquire($other, self::id(41)));
+    }
+
+    public function testConcurrentPurgeWaitsAndThenFindsNothingLeft(): void
+    {
+        $leases = new DbalTutorProviderLease($this->first);
+        self::assertTrue($leases->acquire($this->provider, self::id(50)));
+        $this->first->executeStatement(
+            "UPDATE tutor_provider_lease SET acquired_at = NOW() - INTERVAL '31 days',
+                    expires_at = NOW() - INTERVAL '31 days' + INTERVAL '15 seconds'
+              WHERE lease_id = :lease",
+            ['lease' => self::id(50)],
+        );
+
+        $this->first->beginTransaction();
+        self::assertGreaterThanOrEqual(1, (new DbalTutorProviderLeaseRetention($this->first))->purgeOlderThan(30));
+        $retention2 = new DbalTutorProviderLeaseRetention($this->second);
+        self::assertLockTimeout(static function () use ($retention2): void {
+            $retention2->purgeOlderThan(30);
+        });
+        $this->first->commit();
+
+        self::assertSame(0, $retention2->purgeOlderThan(30));
+        self::assertFalse($leases->acquire($this->provider, self::id(50)));
     }
 
     private function openAndCool(): void
