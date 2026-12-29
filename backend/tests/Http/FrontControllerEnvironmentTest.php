@@ -18,6 +18,7 @@ final class FrontControllerEnvironmentTest extends TestCase
         self::assertSame(0, $code);
         self::assertStringContainsString('404 Not Found', $out);
         self::assertStringNotContainsString('No route found', $out);
+        self::assertStringNotContainsString('RouterListener', $out);
     }
 
     public function testProdWithPilotFlagRefusesToStart(): void
@@ -44,7 +45,8 @@ final class FrontControllerEnvironmentTest extends TestCase
         if (!isset($variables['APP_ENV']) && is_file($backend . '/.env.local')) {
             self::markTestSkipped('A local .env.local may override the versioned default.');
         }
-        $env = $variables + ['PATH' => (string) getenv('PATH'), 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/spec-038-missing'];
+        // Under the CLI SAPI Symfony renders errors as a CLI dump; web=1 mimics a web server.
+        $env = $variables + ['PATH' => (string) getenv('PATH'), 'APP_RUNTIME_MODE' => 'web=1', 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/spec-038-missing'];
         if (is_string(getenv('DATABASE_URL'))) {
             $env['DATABASE_URL'] = getenv('DATABASE_URL');
         }

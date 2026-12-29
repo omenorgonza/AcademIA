@@ -16,6 +16,8 @@ Base local `512783e` más cambios sin commit. Autor: agente Claude. **Sin ejecuc
 - **Colisiones con TestCase:** los auxiliares se llaman `runFrontController` y `unsafeProd`, sin choque con métodos de PHPUnit.
 - Sin cambios en contratos de API, permisos entre familias, persistencia ni migraciones.
 
+- **Fallo de `checks` en el primer intento.** `testWithoutVariablesServesProdWithoutDebugTraces` recibió un volcado CLI de la excepción y no la página HTML. Bajo el SAPI `cli`, Symfony marca `kernel.runtime_mode.web=0` y renderiza los errores con `CliErrorRenderer`, que incluye la traza aunque no haya depuración. Un servidor web real no se ve afectado. Corrección: la prueba pasa `APP_RUNTIME_MODE=web=1` para imitar un servidor web y además comprueba que la salida no contiene `RouterListener`, o sea, la traza. La prueba de `test` también recibía antes ese volcado: ahora valida la página de depuración HTML.
+
 ## Riesgos residuales
 - `APP_SECRET` de desarrollo sigue versionado. Un `prod` real debe definir el suyo. Rechazarlo impediría arrancar sin variables, como pide la aceptación.
 - La prueba de proceso confía en que la página de error no depurable de Symfony contenga `404 Not Found` y en que la depurable muestre `No route found`. Hay que confirmarlo en `checks`.
