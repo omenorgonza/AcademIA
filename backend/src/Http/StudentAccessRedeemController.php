@@ -6,10 +6,12 @@ namespace AcademIA\Http;
 
 use AcademIA\Access\StudentAccessService;
 use AcademIA\Infrastructure\Security\DbalUserProvider;
+use AcademIA\Infrastructure\Security\SessionLifetimePolicy;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 
 /** Public: exchanges a one-time code for a new student session (session ID is migrated). */
 #[AsController]
@@ -19,6 +21,8 @@ final readonly class StudentAccessRedeemController
         private Security $security,
         private StudentAccessService $access,
         private DbalUserProvider $users,
+        // limiter.student_access (config/packages/framework.yaml), wired in services.yaml.
+        private RateLimiterFactory $limiter,
     ) {
     }
 
@@ -46,6 +50,14 @@ final readonly class StudentAccessRedeemController
             return $fail(400, 'invalid_payload');
         }
 
+        // SPEC-040 (A-06): every code guess from one client IP counts; a successful redemption resets it.
+        $limiter = $this->limiter->create($request->getClientIp() ?? 'unknown');
+        $limit = $limiter->consume();
+        if (!$limit->isAccepted()) {
+            $retry = max(1, $limit->getRetryAfter()->getTimestamp() - time());
+
+            return new JsonResponse(['error' => 'too_many_attempts'], 429, $headers + ['Retry-After' => (string) $retry]);
+        }
         try {
             $userId = $this->access->redeem($data['code']);
         } catch (\InvalidArgumentException) {
@@ -56,7 +68,9 @@ final readonly class StudentAccessRedeemController
             return $fail(401, 'invalid_code');
         }
 
+        $limiter->reset();
         $this->security->login($this->users->loadUserByIdentifier($userId));
+        SessionLifetimePolicy::stamp($request->getSession());
 
         return new JsonResponse(['authenticated' => true], 200, $headers);
     }

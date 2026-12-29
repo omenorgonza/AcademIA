@@ -46,7 +46,7 @@ export function StudentCodeLogin({ onAuthenticated }: { onAuthenticated: () => v
 }
 
 /** Student session: own plan and own homework only. */
-export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
+export function StudentHome({ logoutToken, onSignedOut }: { logoutToken: string; onSignedOut: () => void }) {
   const [overview, setOverview] = React.useState<StudentOverview | null>(null);
   const [days, setDays] = React.useState<StudentPlanDay[]>([]);
   const [error, setError] = React.useState('');
@@ -82,7 +82,7 @@ export function StudentHome({ onSignedOut }: { onSignedOut: () => void }) {
 
   async function logout() {
     try {
-      await signOut();
+      await signOut(logoutToken);
       onSignedOut();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se ha podido cerrar sesión.');

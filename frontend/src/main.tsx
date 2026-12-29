@@ -140,7 +140,7 @@ function LoginPanel({ onAuthenticated }: { onAuthenticated: (session: Session) =
   );
 }
 
-function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
+function AuthenticatedHome({ logoutToken, onSignedOut }: { logoutToken: string; onSignedOut: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [families, setFamilies] = React.useState<FamilyContext[]>([]);
@@ -306,7 +306,7 @@ function AuthenticatedHome({ onSignedOut }: { onSignedOut: () => void }) {
     setBusy(true);
     setError('');
     try {
-      await signOut();
+      await signOut(logoutToken);
       onSignedOut();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se ha podido cerrar sesión.');
@@ -485,8 +485,8 @@ function App() {
 
   if (session) {
     return session.studentAccess
-      ? <StudentHome onSignedOut={() => setSession(null)} />
-      : <AuthenticatedHome onSignedOut={() => setSession(null)} />;
+      ? <StudentHome logoutToken={session.logoutToken} onSignedOut={() => setSession(null)} />
+      : <AuthenticatedHome logoutToken={session.logoutToken} onSignedOut={() => setSession(null)} />;
   }
 
   if (preview) {
