@@ -12,7 +12,7 @@ Fecha: 2026-12-27. Base: `c8ee477` (merge de la PR #84). Auditor: agente Claude,
 
 ## Seguimiento posterior de A-04
 
-La [SPEC-043](../specs/SPEC-043.md) reúne las revisiones retrospectivas de 026–032, 035 y [036](../reviews/036-review-2.md). El hallazgo original se conserva como fotografía de la auditoría. Quedan fuera de esta entrega 033, 034 y 037. La documentación no acredita la ejecución de CI.
+La [SPEC-043](../specs/SPEC-043.md) reúne las revisiones retrospectivas de 026–032, 035 y [036](../reviews/036-review-2.md). La [SPEC-044](../specs/SPEC-044.md) añade la revisión de Claude sobre 033, 034 y 037 (autor Codex). El hallazgo original se conserva como fotografía de la auditoría. La documentación no acredita la ejecución de CI. A-04 se cerrará cuando la revisión 2 de SPEC-044 y `checks` estén en verde.
 
 ## Modelo de amenazas
 | Activo | Amenaza | Control verificado |
