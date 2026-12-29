@@ -27,3 +27,11 @@ El log de CI ya alcanza npm audit y registra tres vulnerabilidades altas y una c
 - PyYAML confirmó 20 referencias por SHA y agrupación minor/patch con exclusión major para npm, Composer y GitHub Actions.
 
 Revisión bloqueada. Sin red no se pudo validar el candidato contra el registro ni ejecutar las auditorías. Sigue pendiente contrastar el lockfile con el artefacto de frontend-lock.yml, ejecutar checks completo y realizar la revisión independiente.
+
+## Reintento sobre 8c5bcc9c5a5254c102f1d7395903a1053cba5a4f
+
+El extracto de CI muestra que composer audit --locked terminó con código 1. El lock fija symfony/security-http en 8.1.11. En la rama 8.1, CVE-2026-134790 requiere 8.1.12 y CVE-2026-149632 requiere 8.1.15. El extracto puede omitir otros avisos.
+
+Tras un fallo de esa auditoría, checks intenta resolver parches de Symfony en una copia temporal con security-http >=8.1.15 y <8.2.0. Solo publica backend-lock si la resolución, validación y auditoría del candidato tienen éxito. El fallo original sigue bloqueando la integración. Revisar el diff y las referencias del artefacto, incorporar el lock y repetir checks sobre el nuevo HEAD.
+
+Con cambios locales, git diff --check y bash -n sobre el nuevo bloque run terminaron sin errores. PyYAML y aserciones Python verificaron 21 referencias por SHA y los grupos minor/patch con exclusión major de Dependabot. No existe pruebas/. Sin PHP, Composer ni acceso autorizado a la red, no se generó el lock corregido ni se ejecutaron auditorías o batería completa. Revisión bloqueada y revisión independiente pendiente.
