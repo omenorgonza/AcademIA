@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPEC-035 recovery test: init -> refuse insecure config -> backup -> lose the cluster -> restore.
+# SPEC-042: backups are encrypted, need their key and rotate; outside loopback the demo uses TLS.
 # Runs in a throw-away demo home with fictional data only; safe for CI and local runs.
 set -Eeuo pipefail
 umask 077
@@ -13,7 +14,8 @@ export ACADEMIA_DEMO_HOME; # The space in the path is deliberate: the demo must 
 ACADEMIA_DEMO_HOME="$(mktemp -d "${TMPDIR:-/tmp}/academia demo-recovery.XXXXXX")"
 home="$ACADEMIA_DEMO_HOME"
 unset ACADEMIA_DEMO_BIND ACADEMIA_DEMO_GATE ACADEMIA_DEMO_GATE_PASSWORD ACADEMIA_TUTOR_PROVIDER \
-  ACADEMIA_ACADEMIC_KEYS_JSON
+  ACADEMIA_ACADEMIC_KEYS_JSON ACADEMIA_DEMO_TLS ACADEMIA_DEMO_TLS_CERT ACADEMIA_DEMO_TLS_KEY \
+  ACADEMIA_DEMO_BACKUP_KEEP ACADEMIA_DEMO_BACKUP_KEY_FILE
 demo_pid="" listener_pid=""
 cleanup() {
   trap - EXIT
@@ -36,8 +38,8 @@ refused() {
 }
 export ACADEMIA_DEMO_PORT
 ACADEMIA_DEMO_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
-base="http://127.0.0.1:$ACADEMIA_DEMO_PORT"
-gate() { curl --silent --config - "$@" <<< "user = \"demo:$(cat "$home/secrets/gate-password")\""; }
+base="http://127.0.0.1:$ACADEMIA_DEMO_PORT" tls_opts=()
+gate() { curl --silent "${tls_opts[@]}" --config - "$@" <<< "user = \"demo:$(cat "$home/secrets/gate-password")\""; }
 fingerprint() {
   demo sql "SELECT md5(string_agg(x, '|' ORDER BY x)) FROM (
     SELECT email || password_hash AS x FROM app_user
@@ -74,6 +76,8 @@ demo check >/dev/null
 
 step "2. Insecure configuration is refused before starting"
 ACADEMIA_DEMO_BIND=0.0.0.0 ACADEMIA_DEMO_GATE=off refused 'public and unprotected' start
+ACADEMIA_DEMO_BIND=0.0.0.0 ACADEMIA_DEMO_TLS=off refused 'needs TLS' start
+ACADEMIA_DEMO_TLS=maybe refused 'ACADEMIA_DEMO_TLS must be' check
 ACADEMIA_DEMO_GATE_PASSWORD=short-gate refused 'gate password' start
 ACADEMIA_DEMO_GATE_PASSWORD=Guardian-E2E-password-123 refused 'gate password' check
 ACADEMIA_TUTOR_PROVIDER=ollama-local refused 'offline demo tutor' check
@@ -109,17 +113,39 @@ demo sql "INSERT INTO student_profile (id, family_id, display_name)
   JOIN app_user u ON u.id = m.user_id WHERE u.email = 'demo-guardian@example.invalid'"
 before="$(fingerprint)"
 
-step "5. Backup, then lose the whole PostgreSQL cluster"
-backup="$(demo backup | tail -n 1)"
-[[ -f "$backup" && -f "$backup.sha256" ]] || fail "backup files missing"
+step "5. Encrypted backups rotate keeping N; then lose the whole PostgreSQL cluster"
+ACADEMIA_DEMO_BACKUP_KEEP=0 refused 'ACADEMIA_DEMO_BACKUP_KEEP' backup
+first="$(ACADEMIA_DEMO_BACKUP_KEEP=2 demo backup 2>/dev/null | tail -n 1)"
+ACADEMIA_DEMO_BACKUP_KEEP=2 demo backup >/dev/null 2>&1
+backup="$(ACADEMIA_DEMO_BACKUP_KEEP=2 demo backup 2>/dev/null | tail -n 1)"
+[[ "$backup" == *.dump.enc && -f "$backup" && -f "$backup.sha256" ]] || fail "encrypted backup files missing"
+[[ ! -e "$first" && ! -e "$first.sha256" ]] || fail "rotation kept the oldest backup"
+[[ "$(find "$home/backups" -maxdepth 1 -name 'academia-demo-*.dump.enc' | wc -l)" -eq 2 ]] ||
+  fail "rotation did not keep exactly 2 backups"
+[[ "$(head -c 16 "$backup")" == ACADEMIA-BACKUP1 ]] || fail "backup is not in the encrypted format"
+! grep -aq -e app_user -e example.invalid "$backup" || fail "backup contains plaintext"
+! "$pg_bin/pg_restore" --list "$backup" >/dev/null 2>&1 || fail "backup readable without the key"
 stop_demo
 rm -rf -- "$home/pg"
 
-step "6. Tampered backups are refused"
-cp -- "$backup" "$home/tampered.dump"
-cp -- "$backup.sha256" "$home/tampered.dump.sha256"
-printf 'tamper' >> "$home/tampered.dump"
-refused 'checksum mismatch' restore "$home/tampered.dump"
+step "6. Tampered backups and backups without their key are refused"
+cp -- "$backup" "$home/tampered.dump.enc"
+cp -- "$backup.sha256" "$home/tampered.dump.enc.sha256"
+printf 'tamper' >> "$home/tampered.dump.enc"
+refused 'checksum mismatch' restore "$home/tampered.dump.enc"
+# A recomputed checksum is not enough: the keyed MAC still rejects the copy.
+(cd "$home" && sha256sum -- tampered.dump.enc > tampered.dump.enc.sha256)
+refused 'cannot be authenticated' restore "$home/tampered.dump.enc"
+openssl rand -hex 32 > "$home/other-key"
+ACADEMIA_DEMO_BACKUP_KEY_FILE="$home/other-key" refused 'cannot be authenticated' restore "$backup"
+ACADEMIA_DEMO_BACKUP_KEY_FILE="$home/missing-key" refused 'Backup key not found' restore "$backup"
+# openssl would only use the first line as password, so a key split over lines is refused.
+{ head -c 2 "$home/secrets/backup-key"; echo; tail -c +3 "$home/secrets/backup-key"; } > "$home/split-key"
+ACADEMIA_DEMO_BACKUP_KEY_FILE="$home/split-key" refused 'on a single line' restore "$backup"
+mv -- "$home/secrets/backup-key" "$home/backup-key.away"
+refused 'Backup key not found' restore "$backup"
+mv -- "$home/backup-key.away" "$home/secrets/backup-key"
+[[ ! -e "$home/pg" ]] || fail "a refused restore touched the cluster"
 
 step "7. Restore and verify identical data and working login"
 demo restore "$backup" >/dev/null
@@ -149,11 +175,15 @@ demo sql "$ddl_block"
 dump incompatible.dump
 demo sql "DROP EVENT TRIGGER demo_block_ddl; DROP FUNCTION demo_block_ddl();"
 "$pg_bin/pg_ctl" -D "$home/pg" -m fast -w stop >/dev/null
-refused 'Backup rejected' restore "$home/unsafe.dump"
+# An unencrypted SPEC-035 dump is refused even with a valid checksum.
+refused 'not an encrypted' restore "$home/unsafe.dump"
+demo seal "$home/unsafe.dump"
+demo seal "$home/incompatible.dump"
+refused 'Backup rejected' restore "$home/unsafe.dump.enc"
 [[ "$(fingerprint)" == "$before" ]] || fail "rejected restore altered the current data"
 
 step "8b. A fictional backup whose migrations fail is rejected and current data are kept"
-refused 'incompatible with the migrations' restore "$home/incompatible.dump"
+refused 'incompatible with the migrations' restore "$home/incompatible.dump.enc"
 [[ "$(fingerprint)" == "$before" ]] || fail "failed migration replaced the current data"
 demo check >/dev/null
 
@@ -161,4 +191,20 @@ step "9. The restored demo starts again behind the gate"
 start_demo
 login_ok
 stop_demo
-echo "DEMO RECOVERY TEST PASSED: backup, cluster loss, verified restore and refusals."
+
+step "10. Outside loopback the gate is served over TLS only"
+export ACADEMIA_DEMO_BIND=0.0.0.0
+start_demo
+grep -q 'PROTECTED DEMO READY: https://' "$home/demo-run.log" || fail "non-loopback demo is not on HTTPS"
+base="https://127.0.0.1:$ACADEMIA_DEMO_PORT" tls_opts=(--cacert "$home/tls/cert.pem")
+[[ "$(curl --silent "${tls_opts[@]}" --output /dev/null --write-out '%{http_code}' "$base/api/health")" == 401 ]] ||
+  fail "HTTPS health reachable without the gate"
+plain="$(curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' \
+  "http://127.0.0.1:$ACADEMIA_DEMO_PORT/api/health" || true)"
+[[ "$plain" == 000 ]] || fail "plain HTTP answered outside loopback ($plain)"
+page="$(gate --fail "$base/")" || fail "React build not served over TLS"
+[[ "$page" == *'id="root"'* ]] || fail "unexpected page behind the TLS gate"
+login_ok
+stop_demo
+unset ACADEMIA_DEMO_BIND
+echo "DEMO RECOVERY TEST PASSED: encrypted rotated backups, cluster loss, verified restore, TLS and refusals."

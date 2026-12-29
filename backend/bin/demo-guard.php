@@ -41,6 +41,14 @@ if ($mode === 'config') {
     if ($gate === 'off' && !$loopback) {
         $problems[] = 'a non-loopback port without the access gate would be public and unprotected';
     }
+    // SPEC-042: Basic Auth outside loopback must travel over TLS.
+    $tls = $env('ACADEMIA_DEMO_TLS');
+    if (!in_array($tls, ['auto', 'on', 'off'], true)) {
+        $problems[] = 'ACADEMIA_DEMO_TLS must be auto, on or off';
+    }
+    if ($tls === 'off' && !$loopback) {
+        $problems[] = 'a non-loopback port needs TLS (ACADEMIA_DEMO_TLS=auto or on)';
+    }
     if ($gate === 'on' && (preg_match('/^[!#-\[\]-~]{20,128}$/D', $gatePassword) !== 1
         || in_array($gatePassword, $known, true))) {
         $problems[] = 'the gate password must be private: 20-128 printable chars, no spaces, quotes or backslashes';
