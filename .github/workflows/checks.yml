@@ -57,14 +57,15 @@ jobs:
         id: php_audit
         run: composer audit --locked
         working-directory: backend
-      - name: Prepare a patch-only lock candidate for review
+      - name: Prepare a Symfony 7.4 lock candidate for review
         if: failure() && steps.php_audit.outcome == 'failure'
         run: |
           mkdir "$RUNNER_TEMP/backend"
           cp backend/composer.{json,lock} "$RUNNER_TEMP/backend/"
           cd "$RUNNER_TEMP/backend"
-          composer update 'symfony/*' --patch-only --with-dependencies \
-            --with 'symfony/security-http:~8.1.15' \
+          composer update 'symfony/*' --with-all-dependencies \
+            --with 'symfony/http-kernel:7.4.*' \
+            --with 'symfony/security-http:7.4.*' \
             --no-install --no-plugins --no-scripts --no-interaction
           composer validate --no-check-publish
           composer audit --locked

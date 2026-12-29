@@ -35,3 +35,13 @@ El extracto de CI muestra que composer audit --locked terminó con código 1. El
 Tras un fallo de esa auditoría, checks intenta resolver parches de Symfony en una copia temporal con security-http >=8.1.15 y <8.2.0. Solo publica backend-lock si la resolución, validación y auditoría del candidato tienen éxito. El fallo original sigue bloqueando la integración. Revisar el diff y las referencias del artefacto, incorporar el lock y repetir checks sobre el nuevo HEAD.
 
 Con cambios locales, git diff --check y bash -n sobre el nuevo bloque run terminaron sin errores. PyYAML y aserciones Python verificaron 21 referencias por SHA y los grupos minor/patch con exclusión major de Dependabot. No existe pruebas/. Sin PHP, Composer ni acceso autorizado a la red, no se generó el lock corregido ni se ejecutaron auditorías o batería completa. Revisión bloqueada y revisión independiente pendiente.
+
+## Reintento sobre 51fb8c4cd7643f0d8d173f4658b8ada5a558604f
+
+El candidato falló con código 2. El lock mezcla framework-bundle 7.4.23 y security-http 8.1.11, que exige http-kernel ^8.1. El kernel 8.1.15 rechaza framework-bundle anterior a 8.1.14. Limitar los cambios a parches impedía resolver ambos componentes en 7.4.
+
+En la copia temporal, Composer puede ahora ajustar también las dependencias raíz dentro del manifiesto. Se restringen http-kernel y security-http a 7.4.*. La validación y la auditoría siguen precediendo a la publicación del artefacto. Revisar también los cambios transitivos que permite -W.
+
+Con cambios locales, bash -n aceptó el bloque php_candidate y git diff --check terminó sin errores. PyYAML y aserciones Python comprobaron ambas restricciones, la retirada de --patch-only, 21 referencias por SHA y las reglas de los tres ecosistemas de Dependabot. No existe pruebas/.
+
+Revisión bloqueada. Sin Composer ni red no se verificó la resolución ni se regeneró composer.lock. El aviso del lock actual sigue pendiente. Falta revisar e incorporar el candidato, ejecutar ambas auditorías y checks completo y realizar la revisión independiente.
