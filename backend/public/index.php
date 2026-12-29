@@ -10,6 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 // SPEC-038: without APP_ENV the app runs as prod; an unsafe prod refuses to start.
+$_SERVER = RuntimeEnvironment::withProcessVariables($_SERVER, $_ENV, getenv());
 (new Dotenv())->bootEnv(dirname(__DIR__) . '/.env', 'prod');
 try {
     $runtime = RuntimeEnvironment::resolve($_SERVER + $_ENV, getenv());

@@ -19,6 +19,26 @@ final class RuntimeEnvironment
     }
 
     /**
+     * `php -S` leaves the process environment out of `$_SERVER`; copy APP_ENV/APP_DEBUG so they beat `.env`.
+     *
+     * @param array<array-key,mixed> $server
+     * @param array<array-key,mixed> $env
+     * @param array<array-key,mixed> $process real process environment (getenv())
+     * @return array<array-key,mixed>
+     */
+    public static function withProcessVariables(array $server, array $env, array $process): array
+    {
+        foreach (['APP_ENV', 'APP_DEBUG'] as $name) {
+            $value = $process[$name] ?? null;
+            if (!isset($server[$name]) && !isset($env[$name]) && is_string($value) && trim($value) !== '') {
+                $server[$name] = $value;
+            }
+        }
+
+        return $server;
+    }
+
+    /**
      * @param array<array-key,mixed> $server variables after Dotenv::bootEnv()
      * @param array<array-key,mixed> $process real process environment (getenv())
      */

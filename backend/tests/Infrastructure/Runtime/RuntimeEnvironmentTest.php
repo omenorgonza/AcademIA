@@ -60,6 +60,15 @@ final class RuntimeEnvironmentTest extends TestCase
         self::assertFalse($runtime->debug);
     }
 
+    public function testProcessVariablesFillOnlyWhatIsMissing(): void
+    {
+        $process = ['APP_ENV' => 'test', 'APP_DEBUG' => '0', 'PATH' => '/bin'];
+        self::assertSame(['APP_ENV' => 'test', 'APP_DEBUG' => '0'], RuntimeEnvironment::withProcessVariables([], [], $process));
+        self::assertSame(['APP_ENV' => 'dev', 'APP_DEBUG' => '0'], RuntimeEnvironment::withProcessVariables(['APP_ENV' => 'dev'], [], $process));
+        self::assertSame(['APP_DEBUG' => '0'], RuntimeEnvironment::withProcessVariables([], ['APP_ENV' => 'dev'], $process));
+        self::assertSame([], RuntimeEnvironment::withProcessVariables([], [], ['APP_ENV' => ' ']));
+    }
+
     public function testDevAndTestKeepTheirDebugAndPilotFlags(): void
     {
         $flag = ['ACADEMIA_ALLOW_SYNTHETIC_STUDENTS' => 'yes'];

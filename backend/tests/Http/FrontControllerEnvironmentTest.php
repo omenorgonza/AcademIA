@@ -35,6 +35,33 @@ final class FrontControllerEnvironmentTest extends TestCase
         self::assertStringContainsString('No route found', $out);
     }
 
+    public function testBuiltInServerHonoursProcessEnvironment(): void
+    {
+        // Regression: under `php -S` the process APP_ENV is absent from $_SERVER, so `.env` (prod) used to win.
+        $backend = dirname(__DIR__, 2);
+        $port = random_int(18100, 18900);
+        $env = ['PATH' => (string) getenv('PATH'), 'APP_ENV' => 'test', 'APP_DEBUG' => '0', 'ACADEMIA_ALLOW_SYNTHETIC_STUDENTS' => 'yes'];
+        if (is_string(getenv('DATABASE_URL'))) {
+            $env['DATABASE_URL'] = getenv('DATABASE_URL');
+        }
+        $command = [PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $backend . '/public', $backend . '/public/index.php'];
+        $server = proc_open($command, [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $backend, $env);
+        self::assertIsResource($server);
+        try {
+            $body = false;
+            $context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]);
+            for ($try = 0; $try < 50 && $body === false; ++$try) {
+                usleep(200_000);
+                $body = @file_get_contents('http://127.0.0.1:' . $port . '/api/health', false, $context);
+            }
+            self::assertIsString($body);
+            self::assertStringContainsString('academia-api', $body);
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+        }
+    }
+
     /**
      * @param array<string,string> $variables
      * @return array{int,string}
