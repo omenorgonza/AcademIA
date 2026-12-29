@@ -9,7 +9,7 @@ La demo protegida de SPEC-035 usa Basic Auth sobre HTTP y dejaba el TLS a un tú
 ### Copias cifradas
 - `backup` envía `pg_dump` por tubería a `scripts/demo-backup-crypto.py seal`: ninguna copia en claro toca el disco.
 - Formato `.dump.enc`: `ACADEMIA-BACKUP1` + salida de `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt` + HMAC-SHA256 (32 bytes) de todo lo anterior (cifrar y después autenticar). La clave del HMAC se deriva de la clave de la copia con HMAC y una etiqueta propia.
-- Clave: 32 bytes en hexadecimal en `secrets/backup-key` (se crea en `init` o en la primera copia) o en el fichero `ACADEMIA_DEMO_BACKUP_KEY_FILE`. Nunca va en argv: `openssl` la lee con `-pass file:`.
+- Clave: 32 bytes en hexadecimal en `secrets/backup-key` (se crea en `init` o en la primera copia) o en el fichero `ACADEMIA_DEMO_BACKUP_KEY_FILE`. Nunca va en argv: `openssl` la lee con `-pass file:`. Debe ser una sola línea de 64 hex (como mucho un `\n` final); si no, se rechaza.
 - `restore` exige la clave y **nunca la crea**. Comprueba el SHA-256 y después el MAC con tiempo constante, y solo entonces descifra. El volcado en claro va a un temporal del directorio 700 de la demo, que se borra al salir. Si la clave falta o no coincide, la copia está manipulada o no está cifrada (copia antigua de SPEC-035), se rechaza antes de crear o arrancar el clúster.
 - El resto del flujo de SPEC-035 no cambia: restauración aparte, control de datos ficticios, migraciones y sustitución atómica.
 

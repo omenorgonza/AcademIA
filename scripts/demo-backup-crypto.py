@@ -7,6 +7,7 @@ The key is read from KEY_FILE and never appears in argv; openssl gets it with -p
 import hashlib
 import hmac
 import os
+import re
 import subprocess
 import sys
 
@@ -24,14 +25,14 @@ def die(message, code):
 def mac_key(key_file):
     """Reads the 32-byte hex key and derives a separate HMAC key from it."""
     try:
-        with open(key_file, encoding="ascii") as handle:
-            raw = handle.read().strip()
-        key = bytes.fromhex(raw)
-    except (OSError, ValueError):
+        with open(key_file, "rb") as handle:
+            raw = handle.read()
+    except OSError:
         die("backup key not found or unreadable; an encrypted backup cannot be restored without it", 2)
-    if len(key) != 32:
-        die("backup key must be 64 hexadecimal characters", 2)
-    return hmac.new(key, b"academia-demo-backup-mac-v1", hashlib.sha256).digest()
+    # openssl -pass file: uses only the first line, so the whole key must be exactly that line.
+    if not re.fullmatch(rb"[0-9a-fA-F]{64}\n?", raw):
+        die("backup key must be 64 hexadecimal characters on a single line", 2)
+    return hmac.new(bytes.fromhex(raw.decode()), b"academia-demo-backup-mac-v1", hashlib.sha256).digest()
 
 
 def seal(key_file, source, target):

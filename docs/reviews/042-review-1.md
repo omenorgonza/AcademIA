@@ -11,11 +11,12 @@ Base local `62ba495` más cambios sin commit. Autor: agente Claude. **Sin ejecuc
 ## Hallazgos de la revisión
 - **Copia truncada (corregido al escribirla).** Si `pg_dump` fallaba a mitad, `seal` habría firmado un volcado incompleto. `backup` escribe en `.<nombre>.tmp` y solo lo renombra si toda la tubería (`pipefail`) termina bien; si no, lo borra.
 - **Restaurar no debe crear la clave.** `secret()` genera el fichero si falta, así que `restore` no lo usa: comprueba `backup_key` y falla. Por eso una copia sin su clave no se puede restaurar.
-- **Orden de los rechazos.** Clave, MAC y formato se comprueban antes de `create_cluster`/`pg_up`. La prueba verifica que `pg/` sigue sin existir tras cinco rechazos.
+- **Orden de los rechazos.** Clave, MAC y formato se comprueban antes de `create_cluster`/`pg_up`. La prueba verifica que `pg/` sigue sin existir tras todos los rechazos.
 - **La clave nunca va en argv.** `openssl` usa `-pass file:` y Python lee el fichero. La contraseña de la puerta sigue yendo por la configuración de curl en stdin.
 - **Comprobación de salud con TLS.** Con el certificado autofirmado se usa `--cacert` (el SAN incluye la IP de la sonda). Con un certificado propio se usa `--insecure`, solo para comprobar que el proceso responde.
 - **Volcado sin offsets.** `pg_dump` a stdout no guarda los offsets de datos. `pg_restore` lee un fichero buscable (el temporal descifrado), así que no le afecta.
 - **Permisos.** `umask 077` cubre las copias, el temporal, la clave y la clave TLS. En `/mnt/c` (WSL sin metadatos) no se aplican; queda como riesgo y no se comprueba en la prueba.
+- **Clave en varias líneas (bloqueante de la revisión externa, corregido).** `bytes.fromhex` ignoraba saltos de línea, pero `openssl -pass file:` solo usa la primera línea: una clave `xx\n<62 hex>` se aceptaba y cifraba con 2 caracteres. `mac_key` exige ahora exactamente `[0-9a-fA-F]{64}` y como mucho un `\n` final (rechaza también `\r\n` y espacios), antes de llamar a `openssl` en `seal` y en `open`. La prueba de recuperación añade una clave partida que `restore` rechaza con «on a single line».
 - Sin datos reales: solo cuentas `example.invalid` y alumnos `Demo N`. Sin cambios de API, migraciones ni permisos entre familias. Sin PHPUnit nuevo, así que no hay colisiones con `TestCase`.
 
 ## Riesgos residuales
