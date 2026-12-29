@@ -5,3 +5,12 @@ framework:
     cookie_samesite: strict
     cookie_secure: auto
     name: ACADEMIA_SESSION
+    # SPEC-040: idle limit; SessionLifetimePolicy also enforces it, plus an absolute limit per role.
+    gc_maxlifetime: 3600
+  # SPEC-040 (A-06): guesses of student access codes per client IP.
+  rate_limiter:
+    student_access:
+      policy: sliding_window
+      limit: 5
+      interval: '1 minute'
+      lock_factory: null

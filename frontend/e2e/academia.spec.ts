@@ -63,6 +63,22 @@ test('guardian signs in, sees only verified family, persists reload and signs ou
   expect((await page.request.get('/api/auth/families')).status()).toBe(401);
 });
 
+test('SPEC-040: logout needs the session CSRF token; guardian signs out and back in', async ({ page }) => {
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  expect((await page.request.post('/api/auth/logout')).status()).toBe(403);
+  expect((await page.request.post('/api/auth/logout', { headers: { 'X-Academia-CSRF': 'f'.repeat(64) } })).status()).toBe(403);
+  expect((await page.request.get('/api/auth/me')).status()).toBe(200);
+
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page.getByRole('heading', { name: 'Aprender con un plan claro.' })).toBeVisible();
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+
+  await signIn(page, 'e2e-guardian@example.invalid', 'Guardian-E2E-password-123');
+  await expect(page.getByText('Acceso de tutor verificado').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page.getByRole('heading', { name: 'Aprender con un plan claro.' })).toBeVisible();
+});
+
 test('student role comes from database, not from client-provided query', async ({ page }) => {
   await signIn(page, 'e2e-student@example.invalid', 'Student-E2E-password-123');
   await expect(page.getByText('Acceso de alumno verificado')).toBeVisible();

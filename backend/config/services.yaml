@@ -6,6 +6,11 @@ services:
   AcademIA\Http\:
     resource: '../src/Http/'
 
+  # SPEC-040 (A-06): per-IP limit on student code guesses.
+  AcademIA\Http\StudentAccessRedeemController:
+    arguments:
+      $limiter: '@limiter.student_access'
+
   AcademIA\Access\FamilyAccessPolicy: ~
 
   AcademIA\Access\FamilyMembershipRepository:

@@ -94,7 +94,16 @@ status="$(request_code -c "$cookie_jar" -H 'Content-Type: application/json' -X P
   "$base/api/auth/login")"
 [[ "$status" == "200" ]] || { echo "Re-login expected 200, got $status"; cat "$response_body"; exit 1; }
 
+# SPEC-040: logout without the session CSRF token is refused and keeps the session.
 status="$(request_code -b "$cookie_jar" -X POST "$base/api/auth/logout")"
+[[ "$status" == "403" ]] || { echo "Logout without CSRF expected 403, got $status"; cat "$response_body"; exit 1; }
+
+status="$(request_code -b "$cookie_jar" "$base/api/auth/me")"
+[[ "$status" == "200" ]] || { echo "Session after refused logout expected 200, got $status"; cat "$response_body"; exit 1; }
+logout_token="$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["logoutToken"] ?? "";' "$response_body")"
+[[ "$logout_token" =~ ^[0-9a-f]{64}$ ]] || { echo "auth/me did not return a logout token"; exit 1; }
+
+status="$(request_code -b "$cookie_jar" -H "X-Academia-CSRF: $logout_token" -X POST "$base/api/auth/logout")"
 [[ "$status" == "302" || "$status" == "204" ]] || { echo "Logout expected 302 or 204, got $status"; cat "$response_body"; exit 1; }
 
 status="$(request_code -b "$cookie_jar" "$base/api/auth/me")"

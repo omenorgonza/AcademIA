@@ -56,7 +56,9 @@ export async function redeemStudentCode(input: string): Promise<void> {
   if (!response.ok) {
     throw new Error(response.status === 401
       ? 'Código incorrecto, caducado o ya usado. Pide uno nuevo a tu tutor.'
-      : 'No se ha podido entrar con el código.');
+      : response.status === 429
+        ? 'Demasiados intentos. Espera un minuto antes de volver a probar.'
+        : 'No se ha podido entrar con el código.');
   }
 }
 
