@@ -41,9 +41,11 @@ final readonly class DbalTutorProviderProbeOutcome implements TutorProviderProbe
                 return false;
             }
 
+            // After the signal deadline the probe already counts as failed (SPEC-041).
             $belongsToProvider = $this->db->fetchOne(
                 'SELECT lease_id FROM tutor_provider_lease
-                 WHERE lease_id = :id AND provider_key = :key',
+                 WHERE lease_id = :id AND provider_key = :key
+                   AND acquired_at > NOW() - ' . DbalTutorProviderLease::PROBE_SIGNAL_DEADLINE,
                 ['id' => $leaseId, 'key' => $providerKey],
             );
             if ($belongsToProvider === false) {

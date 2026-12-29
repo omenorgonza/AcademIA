@@ -117,6 +117,9 @@ services:
   AcademIA\Tutoring\TutorProviderProbeOutcome:
     alias: AcademIA\Infrastructure\Persistence\DbalTutorProviderProbeOutcome
 
+  AcademIA\Tutoring\TutorProviderLeaseRetention:
+    alias: AcademIA\Infrastructure\Persistence\DbalTutorProviderLeaseRetention
+
   # SPEC-029: formative exercises; answers and feedback encrypted at rest.
   AcademIA\Privacy\ProvisionedAcademicCipher: ~
 

@@ -23,4 +23,6 @@ Sin `ACADEMIA_TUTOR_PROVIDER`, o con `offline`, se usa `OfflineDemoTutorProvider
 ## Qué esperar
 - La respuesta del tutor indica `model: "ollama-llama3.2"` si contestó el modelo local y `offline-demo-v1` si se usó la reserva.
 - Respuesta inválida, error de conexión o más de 8 s ⇒ respuesta offline. Tres fallos seguidos abren el *circuit breaker* 60 s.
+- Tras el enfriamiento, una sola petición de prueba (*probe*). Si no llega su resultado en 60 s, cuenta como fallo y el circuito vuelve a abrirse 60 s más ([SPEC-041](../specs/SPEC-041.md)).
+- Retención de *leases*: `php bin/tutor-lease-purge.php [días, 30 por defecto]` borra los antiguos. Es idempotente y sus UUID no se reutilizan.
 - Desde contenedores (Compose/Codespaces), `127.0.0.1` es el propio contenedor: Ollama tiene que correr en el mismo contenedor o en la red del host (`network_mode: host`).
