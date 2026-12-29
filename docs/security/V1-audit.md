@@ -10,6 +10,10 @@ Fecha: 2026-12-27. Base: `c8ee477` (merge de la PR #84). Auditor: agente Claude,
 - En el entorno del auditor no hay PHP, PostgreSQL ni dependencias instaladas, y no se pudo ejecutar ni `node --test`. **No se acredita aquí ninguna ejecución de pruebas.** La evidencia válida será `checks` sobre el HEAD de la PR o `bash scripts/verify-local.sh` con commit y salida registrados.
 - No incluye pentest de un servicio desplegado, pruebas de carga ni auditoría del árbol transitivo de dependencias contra bases de CVE (requiere red).
 
+## Seguimiento posterior de A-04
+
+La [SPEC-043](../specs/SPEC-043.md) reúne las revisiones retrospectivas de 026–032, 035 y [036](../reviews/036-review-2.md). El hallazgo original se conserva como fotografía de la auditoría. Quedan fuera de esta entrega 033, 034 y 037. La documentación no acredita la ejecución de CI.
+
 ## Modelo de amenazas
 | Activo | Amenaza | Control verificado |
 | --- | --- | --- |
