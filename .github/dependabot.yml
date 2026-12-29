@@ -5,13 +5,31 @@ updates:
     schedule:
       interval: weekly
     labels: [dependencias]
+    groups:
+      menores-y-parches:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: "/frontend"
     schedule:
       interval: weekly
     labels: [dependencias]
+    groups:
+      menores-y-parches:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
     labels: [dependencias]
+    groups:
+      menores-y-parches:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

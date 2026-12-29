@@ -37,8 +37,8 @@ jobs:
       APP_SECRET: test-secret-not-for-production
       DATABASE_URL: postgresql://academia:ci-local-only@127.0.0.1:5432/academia_test?serverVersion=17
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: shivammathur/setup-php@ec406be512d7077f68eed36e63f4d91bc006edc4 # v2
         with:
           php-version: '8.4'
           extensions: pdo_pgsql, pgsql
@@ -46,12 +46,15 @@ jobs:
       - name: Validate committed Composer manifest and lock
         run: composer validate --no-check-publish
         working-directory: backend
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - run: npm install
+      - run: npm ci --no-audit
         working-directory: frontend
       - run: composer install --no-interaction --prefer-dist
+        working-directory: backend
+      - name: Audit locked PHP dependencies
+        run: composer audit --locked
         working-directory: backend
       - name: PHP syntax validation
         run: find src tests config public bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l
@@ -77,11 +80,14 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - run: npm install
+      - run: npm ci --no-audit
+        working-directory: frontend
+      - name: Audit frontend dependencies
+        run: npm audit
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
@@ -121,19 +127,19 @@ jobs:
       ACADEMIA_ALLOW_SYNTHETIC_STUDENTS: 'yes'
       DATABASE_URL: postgresql://academia:e2e-ci-only@127.0.0.1:5432/academia_e2e?serverVersion=17
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: shivammathur/setup-php@ec406be512d7077f68eed36e63f4d91bc006edc4 # v2
         with:
           php-version: '8.4'
           extensions: pdo_pgsql, pgsql
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Install dependencies
         run: |
           composer install --no-interaction --prefer-dist --working-dir=backend
-          npm install --prefix frontend
+          npm ci --no-audit --prefix frontend
       - name: Install headless Chromium
         run: cd frontend && npx playwright install --with-deps chromium
       - name: Prepare disposable E2E database
@@ -156,7 +162,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload diagnostics if E2E fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-e2e-report
           path: |

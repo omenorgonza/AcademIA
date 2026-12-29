@@ -14,7 +14,7 @@ jobs:
     if: github.event.action == 'opened' && github.event.issue.user.login == github.repository_owner
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - name: Añadir al tablero si nadie lo ha hecho
         env:
           GH_TOKEN: ${{ secrets.TABLERO_TOKEN }}
@@ -31,7 +31,7 @@ jobs:
                github.event.label.name)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - name: Mover la tarjeta o cambiar su prioridad
         env:
           GH_TOKEN: ${{ secrets.TABLERO_TOKEN }}
