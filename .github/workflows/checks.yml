@@ -65,7 +65,7 @@ jobs:
           cd "$RUNNER_TEMP/backend"
           composer update 'symfony/*' --with-all-dependencies \
             --with 'symfony/http-kernel:7.4.*' \
-            --with 'symfony/security-http:7.4.*' \
+            --with 'symfony/security-http:>=7.4.27 <7.5' \
             --no-install --no-plugins --no-scripts --no-interaction
           composer validate --no-check-publish
           composer audit --locked

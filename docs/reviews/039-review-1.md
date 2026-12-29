@@ -45,3 +45,11 @@ En la copia temporal, Composer puede ahora ajustar también las dependencias ra�
 Con cambios locales, bash -n aceptó el bloque php_candidate y git diff --check terminó sin errores. PyYAML y aserciones Python comprobaron ambas restricciones, la retirada de --patch-only, 21 referencias por SHA y las reglas de los tres ecosistemas de Dependabot. No existe pruebas/.
 
 Revisión bloqueada. Sin Composer ni red no se verificó la resolución ni se regeneró composer.lock. El aviso del lock actual sigue pendiente. Falta revisar e incorporar el candidato, ejecutar ambas auditorías y checks completo y realizar la revisión independiente.
+
+## Reintento sobre 364e16321dca63158c31c38176a98f27d7277bdd
+
+El extracto termina al fallar la auditoría del lock confirmado. No contiene el resultado del paso posterior php_candidate. En checks.yml se acotó security-http a >=7.4.27 <7.5 para que el candidato excluya los dos rangos vulnerables del extracto incluso durante la resolución. La auditoría del lock confirmado sigue siendo obligatoria.
+
+Con cambios locales, git diff --check y bash -n del bloque php_candidate terminaron correctamente. Python con PyYAML comprobó los 21 SHA completos y las reglas de Dependabot para los tres ecosistemas. Las dependencias directas de npm coinciden con el manifiesto, pero solo 4 de 77 entradas incluyen integrity.
+
+Revisión bloqueada. El worktree no contiene el artefacto backend-lock y conserva security-http 8.1.11. Sin PHP, Composer ni red autorizada no se pudo regenerar el lock ni ejecutar las auditorías y la batería completa. No existe pruebas/. Queda incorporar y revisar los locks generados, repetir checks y completar la revisión independiente.
