@@ -17,3 +17,13 @@ El flujo manual `frontend-lock.yml` resuelve el manifiesto desde cero en un runn
 - Sin ejecución de CI, auditorías, compilación ni E2E. Pendientes la batería completa y la revisión independiente sobre el diff final.
 
 Sin cambios de API, datos personales, permisos familiares, persistencia ni migraciones.
+
+## Reintento sobre d5bb15c36b20c0cf6f67746f60f56d0eb023ab5d
+
+El log de CI ya alcanza npm audit y registra tres vulnerabilidades altas y una crítica. Se elevó el mínimo de Vite a 6.4.6 y se ajustaron manualmente las entradas de Vite, PostCSS 8.5.23 y source-map-js 1.2.2 para salir de los rangos indicados. Nano ID 3.3.12 es un candidato pendiente de confirmar porque el extracto omite su rango. Se mantienen las versiones mayores y las auditorías bloqueantes.
+
+- En frontend, `npm ci --offline --logs-max=0 --no-audit --no-fund --dry-run --ignore-scripts` seleccionó 29 paquetes. No confirma publicación, hashes ni metadatos transitivos. Solo 4 entradas tienen integridad.
+- `node --test tests/*.test.mjs` en frontend registró 6 éxitos y 7 fallos por falta de TypeScript. No existe pruebas/.
+- PyYAML confirmó 20 referencias por SHA y agrupación minor/patch con exclusión major para npm, Composer y GitHub Actions.
+
+Revisión bloqueada. Sin red no se pudo validar el candidato contra el registro ni ejecutar las auditorías. Sigue pendiente contrastar el lockfile con el artefacto de frontend-lock.yml, ejecutar checks completo y realizar la revisión independiente.
