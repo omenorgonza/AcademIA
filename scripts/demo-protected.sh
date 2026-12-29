@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPEC-035: persistent, gated, synthetic-only AcademIA demo with verified backup and restore.
+# SPEC-042: encrypted, rotated backups and TLS outside loopback.
 # Guide: docs/development/protected-demo.md
 set -Eeuo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,7 +15,7 @@ usage() {
 cmd="${1:-}"
 case "$cmd" in
   init|start|check|backup|recovery-test) [[ "$#" -eq 1 ]] || usage ;;
-  restore|sql) [[ "$#" -eq 2 ]] || usage ;;
+  restore|sql|seal) [[ "$#" -eq 2 ]] || usage ;;
   *) usage ;;
 esac
 
@@ -30,13 +31,15 @@ pg_bin="$(dirname "$pg_exe")"
 home="${ACADEMIA_DEMO_HOME:-$root/.academia-demo}"
 pgdata="$home/pg"
 pg_started=false
-server_pid=""
+server_pid="" proxy_pid="" plain_tmp=""
 cleanup() {
   trap - EXIT INT TERM
-  if [[ -n "$server_pid" ]]; then
-    kill "$server_pid" 2>/dev/null || true
-    wait "$server_pid" 2>/dev/null || true
-  fi
+  local pid
+  for pid in $server_pid $proxy_pid; do
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+  [[ -z "$plain_tmp" ]] || rm -f -- "$plain_tmp"
   if [[ "$pg_started" == true ]]; then
     "$pg_bin/pg_ctl" -D "$pgdata" -m fast -w stop >/dev/null 2>&1 || true
   fi
@@ -81,6 +84,7 @@ load_env() {
   export APP_SECRET; APP_SECRET="$(secret app-secret 32)"
   export ACADEMIA_DEMO_GATE_PASSWORD="${ACADEMIA_DEMO_GATE_PASSWORD:-$(secret gate-password 24)}"
   export ACADEMIA_DEMO_BIND="${ACADEMIA_DEMO_BIND:-127.0.0.1}" ACADEMIA_DEMO_GATE="${ACADEMIA_DEMO_GATE:-on}"
+  export ACADEMIA_DEMO_TLS="${ACADEMIA_DEMO_TLS:-auto}"
   export APP_ENV=dev APP_DEBUG=0 ACADEMIA_ALLOW_SYNTHETIC_STUDENTS=yes
   export DATABASE_URL="postgresql://academia:$PGPASSWORD@127.0.0.1:$pg_port/academia_dev?serverVersion=17"
   pg=(-h 127.0.0.1 -p "$pg_port" -U academia)
@@ -91,6 +95,44 @@ guard_db() { (cd backend && DATABASE_URL="$(db_url "$1")" php bin/demo-guard.php
 migrate_db() { (cd backend && DATABASE_URL="$(db_url "$1")" php bin/migrate.php >/dev/null 2>&1); }
 # Gate credentials travel through curl's stdin config, never through argv.
 curl_gate() { curl --config - "$@" <<< "user = \"demo:$ACADEMIA_DEMO_GATE_PASSWORD\""; }
+# SPEC-042: backups are sealed with a key kept apart from them; restore never creates one.
+crypto() { python3 "$root/scripts/demo-backup-crypto.py" "$@"; }
+backup_key() { echo "${ACADEMIA_DEMO_BACKUP_KEY_FILE:-$home/secrets/backup-key}"; }
+ensure_backup_key() { [[ -n "${ACADEMIA_DEMO_BACKUP_KEY_FILE:-}" ]] || secret backup-key 32 >/dev/null; }
+checksum() { (cd "$(dirname -- "$1")" && sha256sum -- "$(basename -- "$1")" > "$(basename -- "$1").sha256"); }
+# Keeps the newest N encrypted copies; UTC timestamps in the names sort chronologically.
+rotate_backups() {
+  local old
+  find "$1" -maxdepth 1 -type f -name 'academia-demo-*.dump.enc' -printf '%f\n' | LC_ALL=C sort -r |
+    tail -n +"$(($2 + 1))" | while IFS= read -r old; do
+      rm -f -- "$1/$old" "$1/$old.sha256"
+      echo "Rotated out old backup $old" >&2
+    done
+  if [[ -n "$(find "$1" -maxdepth 1 -type f -name 'academia-demo-*.dump' -print -quit)" ]]; then
+    echo "WARNING: unencrypted SPEC-035 backups remain in $1; delete them." >&2
+  fi
+}
+# Uses ACADEMIA_DEMO_TLS_CERT/KEY if given; otherwise a 30-day self-signed certificate in tls/.
+tls_files() {
+  cert="${ACADEMIA_DEMO_TLS_CERT:-}" key="${ACADEMIA_DEMO_TLS_KEY:-}"
+  if [[ -n "$cert$key" ]]; then
+    [[ -r "$cert" && -r "$key" ]] || fail "ACADEMIA_DEMO_TLS_CERT and ACADEMIA_DEMO_TLS_KEY must both be readable files."
+    tls_probe=(--insecure) # Liveness of our own listener only; visitors verify the certificate.
+    return 0
+  fi
+  local san="IP:127.0.0.1,IP:::1,DNS:localhost"
+  case "$ACADEMIA_DEMO_BIND" in 127.0.0.1|::1|0.0.0.0|::) ;; *) san+=",IP:$ACADEMIA_DEMO_BIND" ;; esac
+  cert="$home/tls/cert.pem" key="$home/tls/key.pem"
+  if [[ ! -s "$cert" ]] || ! openssl x509 -checkend 86400 -noout -in "$cert" >/dev/null 2>&1 \
+    || [[ "$(cat "$home/tls/san" 2>/dev/null)" != "$san" ]]; then
+    mkdir -p "$home/tls"
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 30 \
+      -subj '/CN=AcademIA demo' -addext "subjectAltName=$san" -keyout "$key" -out "$cert" >/dev/null 2>&1 ||
+      fail "Unable to create the demo TLS certificate."
+    echo "$san" > "$home/tls/san"
+  fi
+  tls_probe=(--cacert "$cert")
+}
 
 create_cluster() {
   [[ ! -e "$pgdata" ]] || fail "Demo cluster already exists in $pgdata."
@@ -119,6 +161,7 @@ cmd_init() {
   "$pg_bin/createdb" "${pg[@]}" academia_dev
   migrate
   secret guardian-password 16 >/dev/null
+  ensure_backup_key
   ACADEMIA_ALLOW_INITIAL_GUARDIAN=yes php backend/bin/bootstrap-guardian.php \
     demo-guardian@example.invalid 'AcademIA Demo Home' < "$home/secrets/guardian-password" >/dev/null ||
     fail "Synthetic guardian provisioning failed."
@@ -149,18 +192,36 @@ cmd_start() {
   if [[ ! -f frontend/dist/index.html ]]; then
     (cd frontend && npm run build >"$home/build.log" 2>&1) || fail "Frontend build failed (see $home/build.log)."
   fi
+  # SPEC-042: outside loopback (or with ACADEMIA_DEMO_TLS=on) PHP stays on loopback behind a TLS proxy.
+  local url="http://$probe:$port" tls=off cert key tls_probe=() inner
+  case "$ACADEMIA_DEMO_TLS" in
+    on) tls=on ;;
+    auto) [[ "$ACADEMIA_DEMO_BIND" == 127.0.0.1 || "$ACADEMIA_DEMO_BIND" == ::1 ]] || tls=on ;;
+  esac
   echo "$$" > "$home/run.pid"; owns_pidfile=true
-  php -S "$host:$port" -t backend/public backend/bin/demo-router.php >"$home/server.log" 2>&1 &
-  server_pid=$!
+  if [[ "$tls" == on ]]; then
+    tls_files
+    inner="$(random_port)"
+    php -S "127.0.0.1:$inner" -t backend/public backend/bin/demo-router.php >"$home/server.log" 2>&1 &
+    server_pid=$!
+    python3 "$root/scripts/demo-tls-proxy.py" "$ACADEMIA_DEMO_BIND" "$port" "$inner" "$cert" "$key" \
+      >"$home/tls-proxy.log" 2>&1 &
+    proxy_pid=$!
+    url="https://$probe:$port"
+  else
+    php -S "$host:$port" -t backend/public backend/bin/demo-router.php >"$home/server.log" 2>&1 &
+    server_pid=$!
+  fi
   for _ in {1..30}; do
     kill -0 "$server_pid" 2>/dev/null || fail "Demo server stopped (see $home/server.log)."
-    if curl_gate --silent --fail "http://$probe:$port/api/health" >/dev/null 2>&1; then
-      echo "PROTECTED DEMO READY: http://$probe:$port/ (gate user: demo; password in $home/secrets/gate-password)"
+    [[ -z "$proxy_pid" ]] || kill -0 "$proxy_pid" 2>/dev/null || fail "TLS proxy stopped (see $home/tls-proxy.log)."
+    if curl_gate --silent --fail "${tls_probe[@]}" "$url/api/health" >/dev/null 2>&1; then
+      echo "PROTECTED DEMO READY: $url/ (gate user: demo; password in $home/secrets/gate-password)"
+      [[ "$tls" == off ]] || echo "TLS certificate $(openssl x509 -noout -fingerprint -sha256 -in "$cert")"
       echo "Synthetic guardian: demo-guardian@example.invalid (password in $home/secrets/guardian-password)"
       echo "Data persist in $home. Stop with Ctrl-C; never enter real minors' data."
-      wait "$server_pid" || true
-      server_pid=""
-      fail "Demo server stopped (see $home/server.log)."
+      wait -n $server_pid $proxy_pid || true
+      fail "Demo server stopped (see $home/server.log and $home/tls-proxy.log)."
     fi
     sleep 1
   done
@@ -168,17 +229,24 @@ cmd_start() {
 }
 
 cmd_backup() {
+  local keep="${ACADEMIA_DEMO_BACKUP_KEEP:-7}" dir name tmp
+  [[ "$keep" =~ ^([1-9][0-9]?|100)$ ]] || fail "ACADEMIA_DEMO_BACKUP_KEEP must be a number from 1 to 100."
   load_env
   pg_up
   guard data >/dev/null || fail "Refusing to back up data that does not look fictional."
-  mkdir -p "$home/backups"
-  local name tmp
-  name="academia-demo-$(date -u +%Y%m%dT%H%M%SZ).dump"
-  tmp="$home/backups/.$name.partial"
-  "$pg_bin/pg_dump" "${pg[@]}" --format=custom --no-owner --file="$tmp" academia_dev || fail "pg_dump failed."
-  mv -- "$tmp" "$home/backups/$name"
-  (cd "$home/backups" && sha256sum -- "$name" > "$name.sha256")
-  echo "$home/backups/$name"
+  ensure_backup_key
+  dir="$home/backups"
+  mkdir -p "$dir"
+  name="academia-demo-$(date -u +%Y%m%dT%H%M%S.%3NZ).dump.enc"
+  [[ ! -e "$dir/$name" ]] || fail "Backup $name already exists."
+  tmp="$dir/.$name.tmp"
+  # The dump streams straight into the cipher: no plaintext copy is written to disk.
+  "$pg_bin/pg_dump" "${pg[@]}" --format=custom --no-owner academia_dev | crypto seal "$(backup_key)" - "$tmp" ||
+    { rm -f -- "$tmp" "$tmp.partial"; fail "Encrypted backup failed."; }
+  mv -- "$tmp" "$dir/$name"
+  checksum "$dir/$name"
+  rotate_backups "$dir" "$keep"
+  echo "$dir/$name"
 }
 
 cmd_restore() {
@@ -189,14 +257,18 @@ cmd_restore() {
   [[ -n "$expected" && "$expected" == "$actual" ]] || fail "Backup checksum mismatch: refusing to restore."
   load_env
   ! demo_running || fail "Stop the running demo before restoring."
+  [[ -s "$(backup_key)" ]] || fail "Backup key not found ($(backup_key)): encrypted backups need it to restore."
+  # Authenticated before decryption; the plaintext lives only in the 700 home and is removed on exit.
+  plain_tmp="$(mktemp "$home/.restore.XXXXXX")"
+  crypto open "$(backup_key)" "$file" "$plain_tmp" || fail "Refusing to restore; the current demo data were kept."
   [[ -d "$pgdata" ]] || create_cluster
   pg_up
-  "$pg_bin/pg_restore" --list "$file" >/dev/null 2>&1 || fail "Not a valid PostgreSQL custom-format backup."
+  "$pg_bin/pg_restore" --list "$plain_tmp" >/dev/null 2>&1 || fail "Not a valid PostgreSQL custom-format backup."
   "$pg_bin/dropdb" "${pg[@]}" --if-exists academia_restore
   "$pg_bin/createdb" "${pg[@]}" academia_restore
   # The copy is restored, checked and migrated aside; academia_dev is only replaced once all pass.
   local why=""
-  if ! "$pg_bin/pg_restore" "${pg[@]}" --no-owner --exit-on-error -d academia_restore "$file" >/dev/null 2>&1 \
+  if ! "$pg_bin/pg_restore" "${pg[@]}" --no-owner --exit-on-error -d academia_restore "$plain_tmp" >/dev/null 2>&1 \
     || ! guard_db academia_restore >/dev/null; then why="unreadable or not fictional"
   elif ! migrate_db academia_restore || ! guard_db academia_restore >/dev/null; then
     why="incompatible with the migrations"
@@ -231,6 +303,14 @@ SQL
 
 # Internal helper used by recovery-test to seed and inspect synthetic rows.
 cmd_sql() { load_env; pg_up; "$pg_bin/psql" "${pg[@]}" -d academia_dev -v ON_ERROR_STOP=1 -qtAc "$2"; }
+# Internal helper used by recovery-test to encrypt hand-made dumps; restore still screens them.
+cmd_seal() {
+  load_env
+  ensure_backup_key
+  crypto seal "$(backup_key)" "$2" "$2.enc"
+  checksum "$2.enc"
+  rm -f -- "$2"
+}
 
 case "$cmd" in
   init) cmd_init ;;
@@ -239,5 +319,6 @@ case "$cmd" in
   backup) cmd_backup ;;
   restore) cmd_restore "$@" ;;
   sql) cmd_sql "$@" ;;
+  seal) cmd_seal "$@" ;;
   recovery-test) exec bash "$root/scripts/demo-recovery-test.sh" ;;
 esac
