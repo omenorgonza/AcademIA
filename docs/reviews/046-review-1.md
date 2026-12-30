@@ -30,6 +30,13 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - `checks.yml` no está entre los archivos permitidos, así que la CI tampoco puede regenerar el lock.
 - **Volver a lanzar al agente no cambia el resultado.** Para desbloquear, una persona con PHP 8.4 y red debe ejecutar los comandos de la SPEC en `backend/` (y `npm install --package-lock-only` en `frontend/`), subir `composer.lock` y `package-lock.json` a esta rama y completar la tabla de avisos medios.
 
+## Intento 5 (sobre `1c364a3`, lock regenerado por el coordinador)
+
+- H-1 resuelto en el lock: ya no hay `symfony/*` en 8.x y los 9 paquetes de la issue están en v7.4.27. Se ha verificado leyendo el lock, no con Composer.
+- Hallazgo de revisión 2 sobre la tabla de avisos medios: no se puede cerrar. Ni PHP ni Composer están instalados, y no se permite ejecutar `npm`, `node` ni `python3`. La tabla queda organizada por paquete, con el comando y el criterio de cierre, sin datos supuestos.
+- Hallazgo de revisión 2 sobre `nanoid`: `frontend/` no tiene `package-lock.json` (tampoco en `main`). Generarlo exige `npm` con red, y escribirlo a mano obligaría a inventar los hashes `integrity`. La SPEC detalla los comandos (`npm view`, `npm install --package-lock-only`, `npm ls nanoid` y `npm audit`).
+- Para desbloquear, una persona o el coordinador con red y PHP 8.4 debe ejecutar los comandos de la SPEC, subir `frontend/package-lock.json` y pegar en la tabla la salida de `composer audit --locked`.
+
 ## Dictamen
 
-**Revisión bloqueada. No se acredita ninguna ejecución de pruebas.** Falta regenerar los locks con red (comandos en la SPEC), completar la tabla de avisos medios, obtener `checks` en verde y la revisión 2 de otro agente.
+**Revisión bloqueada. No se acredita ninguna ejecución de pruebas ni de auditorías.** Falta la salida de `composer audit` y `npm audit`, `frontend/package-lock.json`, `checks` en verde y la revisión 2 de otro agente.

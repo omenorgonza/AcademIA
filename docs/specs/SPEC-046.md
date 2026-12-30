@@ -20,31 +20,43 @@ Para que `composer update` no vuelva a subir a 8.x:
 
 `nanoid` llega de forma transitiva (`vite` → `postcss` → `nanoid ^3.3.11`). `package.json` añade `overrides: { "nanoid": "^3.3.18" }`, así ningún lock puede volver a instalar una versión vulnerable. Antes de incorporarlo, hay que confirmar con `npm view nanoid versions` que 3.3.18 o una versión posterior de la rama 3 está publicada y corrige GHSA-28wg-ghj8-5hjv y GHSA-2v37-7h3g-55p8. Si solo hubiera corrección en la rama 5, sustituir el override y comprobar `npm run build`.
 
-## Pasos que requieren red (pendientes)
+## Estado del lock (commit `1c364a3`)
 
-El agente no tiene PHP, Composer ni red, así que **`composer.lock` no se ha regenerado** y queda desfasado respecto a `composer.json`. Hasta que se regenere, `composer validate` falla, igual que el job `backend`. Con PHP 8.4, en `backend/`:
+El coordinador regeneró `composer.lock`. Lectura estática del lock: no queda ningún paquete `symfony/*` en 8.x. Los 9 paquetes con avisos de la issue están en **v7.4.27**: `cache`, `error-handler`, `framework-bundle`, `http-foundation`, `http-kernel`, `routing`, `security-bundle`, `security-core` y `security-http`. También `config`, `dependency-injection`, `dotenv`, `filesystem`, `finder`, `property-*`, `string`, `var-exporter` y `yaml`. Los demás están en 7.4.17–7.4.26 (`event-dispatcher`, `clock`, `options-resolver`, `password-hasher`, `rate-limiter`, `security-csrf`, `type-info`, `var-dumper`) o son contratos 3.8.1 y polyfills.
+
+Esto **no sustituye** a la salida de `composer audit --locked`: el agente no tiene PHP y no puede ejecutarla.
+
+## Comandos de verificación (requieren PHP 8.4 y red)
+
+En `backend/`:
 
 ```bash
-composer update 'symfony/*' --with-all-dependencies --no-scripts
 composer validate --strict
 composer audit --locked          # sin altos ni críticos
 composer install                 # desde el lock, en un vendor limpio
 ```
 
-En `frontend/` (y lo mismo sobre el lock de la PR #103 si se integra antes):
+En `frontend/` no hay `package-lock.json` (ni en `main`): la CI resuelve con `npm install`, así que el override es lo único que fija `nanoid`. Hay que generar el lock y subirlo a esta rama para que la resolución auditada sea reproducible:
 
 ```bash
+npm view nanoid@3 version            # debe incluir 3.3.18 o superior
 npm install --package-lock-only --ignore-scripts
-npm audit --audit-level=high
+npm ls nanoid                        # una sola versión, >= 3.3.18
+npm audit --audit-level=high         # código 0
 ```
+
+El agente no puede ejecutar `npm` en este entorno. No se escribe un lock a mano porque habría que inventar los hashes `integrity`.
 
 ## Avisos medios
 
-Aún no se dispone de la salida completa de `composer audit` (el extracto de la CI solo muestra los altos citados en la issue). Al regenerar el lock, registrar aquí cada aviso medio que quede con una de estas resoluciones: corregido, con la versión, o justificado, con el motivo y la fecha de revisión. Sin esa tabla, no se cumple el criterio de aceptación.
+Cada fila se cierra con la salida de `composer audit --locked --format=json` sobre `1c364a3`. Si un aviso medio sigue apareciendo, se marca como corregido (con la versión) o justificado (con el motivo, quién lo acepta y la fecha de revisión). Si la auditoría sale vacía, se anota «0 avisos», junto con el commit y la fecha.
 
-| Aviso | Paquete | Resolución |
+| Paquete (lock) | Avisos medios tras `1c364a3` | Resolución |
 | --- | --- | --- |
-| _pendiente_ | — | Completar con la salida de `composer audit --locked` sobre el lock regenerado. |
+| `cache`, `error-handler`, `framework-bundle`, `http-foundation`, `http-kernel`, `routing`, `security-bundle`, `security-core`, `security-http` (v7.4.27) | Sin evidencia | Pendiente de `composer audit --locked`. |
+| Resto de `symfony/*` 7.4 | Sin evidencia | Pendiente de `composer audit --locked`. |
+
+**Sin esta tabla cerrada no se cumple el criterio de aceptación.** No se rellena con suposiciones.
 
 ## Criterios de cierre
 
