@@ -27,6 +27,13 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - Siguen sin estar disponibles PHP, Composer, Docker, la red, una caché de Composer o npm y un lock regenerado en otra rama local. Por eso no se corrige.
 - Alternativa descartada: devolver `composer.json` a su estado anterior. `validate` pasaría, pero se mantendrían los avisos altos de 8.1.11 y la CI en verde ocultaría que la tarea no está hecha.
 
+## Tercer intento (sobre `d29bbd1`)
+
+- Misma causa en la CI: `validate` (job `backend`) y `composer install` (job `e2e`, código 4) fallan porque el lock 8.1.x no cumple `^7.4`.
+- Se buscaron versiones parcheadas (`7.4.27+`, `8.1.14+`, `8.2.x`) en los `composer.lock` y `vendor/composer/installed.json` de los demás worktrees locales: no hay ninguna. Sin ellas no se puede crear el lock sin inventar referencias.
+- Ejecutar `php` o `composer` necesita una aprobación que esta sesión no interactiva no puede obtener. `checks.yml` no está entre los archivos permitidos, así que la CI tampoco puede regenerar el lock.
+- Acción necesaria: que alguien con PHP 8.4 y red ejecute los comandos de la SPEC en `backend/` y suba `composer.lock` a esta rama. Después, completar la tabla de avisos medios.
+
 ## Dictamen
 
 **Revisión bloqueada. No se acredita ninguna ejecución de pruebas.** Falta regenerar los locks con red (comandos en la SPEC), completar la tabla de avisos medios, obtener `checks` en verde y la revisión 2 de otro agente.
