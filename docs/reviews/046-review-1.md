@@ -21,6 +21,12 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - No hay `php` ni `composer` en el PATH. No se permitió ejecutar `node` ni `python3` para validar el JSON: se revisó leyendo el archivo. No existe `pruebas/`. No se ejecutaron `verify-local.sh`, auditorías ni la batería de pruebas.
 - Los datos sobre las versiones corregidas (8.1.15 y 7.4.27) y la incompatibilidad entre `http-kernel` 8.1.15 y `framework-bundle` 7.4 proceden de `docs/reviews/039-review-1.md`, en la rama `agente/codex/issue-92`.
 
+## Segundo intento (sobre `eedb75d`)
+
+- La CI confirma H-1: `composer validate` falla porque el lock (8.1.x) no cumple `^7.4` en `event-dispatcher`, `http-foundation`, `http-kernel`, `security-core` y `security-http`.
+- Siguen sin estar disponibles PHP, Composer, Docker, la red, una caché de Composer o npm y un lock regenerado en otra rama local. Por eso no se corrige.
+- Alternativa descartada: devolver `composer.json` a su estado anterior. `validate` pasaría, pero se mantendrían los avisos altos de 8.1.11 y la CI en verde ocultaría que la tarea no está hecha.
+
 ## Dictamen
 
 **Revisión bloqueada. No se acredita ninguna ejecución de pruebas.** Falta regenerar los locks con red (comandos en la SPEC), completar la tabla de avisos medios, obtener `checks` en verde y la revisión 2 de otro agente.
