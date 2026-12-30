@@ -66,7 +66,7 @@ Cada fila se cierra con la salida de `composer audit --locked --format=json` que
 
 **Sin esta tabla cerrada no se cumple el criterio de aceptación.** No se rellena con suposiciones.
 
-Estado a 2026-12-30: **bloqueado**. Primero hay que ejecutar `audit-046.sh` con red (ver el intento 7 de la revisión 1).
+Estado a 2026-12-30: **bloqueado**. Primero hay que ejecutar `audit-046.sh` con red (ver los intentos 7 y 8 de la revisión 1). El agente no puede hacerlo.
 
 ## Criterios de cierre
 

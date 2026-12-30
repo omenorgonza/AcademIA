@@ -50,6 +50,12 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - No se cambia ningún otro archivo: rellenar la tabla o escribir el lock sin ejecutar los comandos sería inventar evidencia.
 - **Hay que escalar la tarea a una persona.** Hace falta ejecutar `bash docs/development/audit-046.sh` con red, PHP 8.4 y npm, y subir `frontend/package-lock.json` y `docs/development/046-audit-evidence.md`. Volver a lanzar al agente no lo resuelve.
 
+## Intento 8 (sobre `f08199c`)
+
+- Mismos dos bloqueantes y misma causa. `node` y `npm` (v26.13.1) están en el PATH, pero se denegó `npm install --package-lock-only --ignore-scripts --offline`, que solo habría usado la caché. Sigue sin haber `php` ni `composer`.
+- No hay `frontend/package-lock.json` ni `046-audit-evidence.md`. La tabla de avisos medios sigue sin datos, porque rellenarla sería inventarlos.
+- **Es el cuarto intento consecutivo con el mismo bloqueo: hay que dejar de relanzar al agente.** El coordinador o Óscar deben ejecutar `bash docs/development/audit-046.sh` con red, PHP 8.4 y npm, y subir los dos archivos.
+
 ## Dictamen
 
 **Revisión bloqueada. No se acredita ninguna ejecución de pruebas ni de auditorías.** Falta la salida de `composer audit` y `npm audit`, `frontend/package-lock.json`, `checks` en verde y la revisión 2 de otro agente.
