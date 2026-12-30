@@ -37,6 +37,12 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - Hallazgo de revisión 2 sobre `nanoid`: `frontend/` no tiene `package-lock.json` (tampoco en `main`). Generarlo exige `npm` con red, y escribirlo a mano obligaría a inventar los hashes `integrity`. La SPEC detalla los comandos (`npm view`, `npm install --package-lock-only`, `npm ls nanoid` y `npm audit`).
 - Para desbloquear, una persona o el coordinador con red y PHP 8.4 debe ejecutar los comandos de la SPEC, subir `frontend/package-lock.json` y pegar en la tabla la salida de `composer audit --locked`.
 
+## Intento 6 (sobre `bb344c9`)
+
+- Los dos hallazgos bloqueantes de la revisión 2 (tabla de avisos medios sin evidencia y falta de `frontend/package-lock.json`) siguen sin poder cerrarse aquí. No hay PHP ni Composer, el entorno no deja ejecutar `npm` (ni siquiera `npm --version`) y la tarea prohíbe usar la red.
+- Se añade `docs/development/audit-046.sh`: con un solo comando genera el lock de npm y deja en `docs/development/046-audit-evidence.md` la salida y el código de `composer validate`, `install` y `audit` y de `npm view`, `ls` y `audit`. La SPEC explica cómo usarlo. El script no se ha ejecutado.
+- **Volver a lanzar al agente no resolverá estos hallazgos.** Hace falta que el coordinador, con red, ejecute el script.
+
 ## Dictamen
 
 **Revisión bloqueada. No se acredita ninguna ejecución de pruebas ni de auditorías.** Falta la salida de `composer audit` y `npm audit`, `frontend/package-lock.json`, `checks` en verde y la revisión 2 de otro agente.

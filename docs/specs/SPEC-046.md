@@ -47,9 +47,17 @@ npm audit --audit-level=high         # código 0
 
 El agente no puede ejecutar `npm` en este entorno. No se escribe un lock a mano porque habría que inventar los hashes `integrity`.
 
+### Desbloqueo en un solo paso
+
+[`docs/development/audit-046.sh`](../development/audit-046.sh) ejecuta todos los comandos anteriores. Genera `frontend/package-lock.json` y escribe la salida y el código de cada comando, junto con el commit y la fecha, en `docs/development/046-audit-evidence.md`. Después:
+
+1. Subir `frontend/package-lock.json` y `046-audit-evidence.md` a esta rama.
+2. Rellenar la tabla de avisos medios con el JSON de esa evidencia.
+3. Si `npm view` no devuelve una versión 3.3.18 o posterior, cambiar el override como se indica en la sección «nanoid» y volver a ejecutar el script.
+
 ## Avisos medios
 
-Cada fila se cierra con la salida de `composer audit --locked --format=json` sobre `1c364a3`. Si un aviso medio sigue apareciendo, se marca como corregido (con la versión) o justificado (con el motivo, quién lo acepta y la fecha de revisión). Si la auditoría sale vacía, se anota «0 avisos», junto con el commit y la fecha.
+Cada fila se cierra con la salida de `composer audit --locked --format=json` que recoge `046-audit-evidence.md`. Si un aviso medio sigue apareciendo, se marca como corregido (con la versión) o justificado (con el motivo, quién lo acepta y la fecha de revisión). Si la auditoría sale vacía, se anota «0 avisos», junto con el commit y la fecha.
 
 | Paquete (lock) | Avisos medios tras `1c364a3` | Resolución |
 | --- | --- | --- |
