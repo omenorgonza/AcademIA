@@ -1,0 +1,26 @@
+# SPEC-046 · Revisión 1 bloqueada · Issue #110
+
+Claude · Base `4315d13` con cambios locales sin commit.
+
+## Cambios
+
+- `backend/composer.json`: Symfony 7.4 LTS coherente. Componentes usados de forma directa, con `^7.4` (`security-http ^7.4.27`), y `conflict >=8.0` para los transitivos que el lock tenía en 8.1.x.
+- `frontend/package.json`: `overrides` de `nanoid` a `^3.3.18`.
+- [SPEC-046](../specs/SPEC-046.md) con la decisión, los pasos pendientes y la tabla de avisos medios. Nota en A-03 de [V1-audit](../security/V1-audit.md).
+
+## Hallazgos
+
+- H-1 (bloqueante): **`composer.lock` no está regenerado**. Sin PHP, Composer ni red no se puede resolver. Editar el lock a mano obligaría a inventar referencias y hashes, lo cual es inaceptable en la cadena de suministro. Mientras tanto, `content-hash` no coincide y `composer validate` falla.
+- H-2: no se ha confirmado que `nanoid` 3.3.18 esté publicado. Si no existe, `npm install` falla con ETARGET (es un fallo visible, no silencioso).
+- H-3: los componentes bajan de 8.1 a 7.4. El código lleva tiempo ejecutándose sobre los componentes 8.1. Si usa alguna API añadida en 8.1, la CI lo detectará. La búsqueda estática no encontró dependencias evidentes: la configuración solo usa opciones de 7.4.
+- H-4: falta la salida completa de `composer audit` para justificar uno a uno los avisos medios.
+- Sin cambios de API, permisos entre familias, persistencia, migraciones ni datos de menores.
+
+## Evidencia local
+
+- No hay `php` ni `composer` en el PATH. No se permitió ejecutar `node` ni `python3` para validar el JSON: se revisó leyendo el archivo. No existe `pruebas/`. No se ejecutaron `verify-local.sh`, auditorías ni la batería de pruebas.
+- Los datos sobre las versiones corregidas (8.1.15 y 7.4.27) y la incompatibilidad entre `http-kernel` 8.1.15 y `framework-bundle` 7.4 proceden de `docs/reviews/039-review-1.md`, en la rama `agente/codex/issue-92`.
+
+## Dictamen
+
+**Revisión bloqueada. No se acredita ninguna ejecución de pruebas.** Falta regenerar los locks con red (comandos en la SPEC), completar la tabla de avisos medios, obtener `checks` en verde y la revisión 2 de otro agente.
