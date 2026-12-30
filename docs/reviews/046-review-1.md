@@ -56,6 +56,12 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - No hay `frontend/package-lock.json` ni `046-audit-evidence.md`. La tabla de avisos medios sigue sin datos, porque rellenarla sería inventarlos.
 - **Es el cuarto intento consecutivo con el mismo bloqueo: hay que dejar de relanzar al agente.** El coordinador o Óscar deben ejecutar `bash docs/development/audit-046.sh` con red, PHP 8.4 y npm, y subir los dos archivos.
 
+## Intento 9 (sobre `bab1f77`)
+
+- Los mismos dos bloqueantes. `npm --version` vuelve a pedir una aprobación que esta sesión no puede dar. No hay `php` ni `composer`, y no existen ni `frontend/package-lock.json` ni `046-audit-evidence.md`.
+- No se toca la SPEC ni el `package.json`: cerrar la tabla o escribir el lock sin ejecutar los comandos sería inventar evidencia.
+- **Quinto intento consecutivo bloqueado: hay que escalar a Óscar o al coordinador** para que ejecuten `bash docs/development/audit-046.sh` con red, PHP 8.4 y npm.
+
 ## Dictamen
 
 **Revisión bloqueada. No se acredita ninguna ejecución de pruebas ni de auditorías.** Falta la salida de `composer audit` y `npm audit`, `frontend/package-lock.json`, `checks` en verde y la revisión 2 de otro agente.
