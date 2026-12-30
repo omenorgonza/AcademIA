@@ -66,6 +66,8 @@ Cada fila se cierra con la salida de `composer audit --locked --format=json` que
 
 **Sin esta tabla cerrada no se cumple el criterio de aceptación.** No se rellena con suposiciones.
 
+Estado a 2026-12-30: **bloqueado**. Primero hay que ejecutar `audit-046.sh` con red (ver el intento 7 de la revisión 1).
+
 ## Criterios de cierre
 
 Lock regenerado y revisado (orígenes y referencias). `composer validate --strict`, `composer audit --locked` y `npm audit --audit-level=high` limpios. Tabla de avisos medios completa. `checks` en verde (backend, frontend y e2e) y revisión 2 de otro agente.

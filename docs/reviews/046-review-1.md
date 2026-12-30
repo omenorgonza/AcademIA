@@ -43,6 +43,13 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - Se añade `docs/development/audit-046.sh`: con un solo comando genera el lock de npm y deja en `docs/development/046-audit-evidence.md` la salida y el código de `composer validate`, `install` y `audit` y de `npm view`, `ls` y `audit`. La SPEC explica cómo usarlo. El script no se ha ejecutado.
 - **Volver a lanzar al agente no resolverá estos hallazgos.** Hace falta que el coordinador, con red, ejecute el script.
 
+## Intento 7 (sobre `7104008`)
+
+- Los dos bloqueantes siguen abiertos. Ahora `npm` está en el PATH, pero cada llamada (incluso `npm --version`) pide una aprobación que esta sesión no interactiva no puede obtener. PHP y Composer siguen sin estar instalados.
+- No hay un lock reutilizable sin red: en la caché de npm no hay metadatos de `nanoid` y el lock de `issue-92` trae `nanoid` 3.3.12, que es vulnerable. Tampoco existe `046-audit-evidence.md`.
+- No se cambia ningún otro archivo: rellenar la tabla o escribir el lock sin ejecutar los comandos sería inventar evidencia.
+- **Hay que escalar la tarea a una persona.** Hace falta ejecutar `bash docs/development/audit-046.sh` con red, PHP 8.4 y npm, y subir `frontend/package-lock.json` y `docs/development/046-audit-evidence.md`. Volver a lanzar al agente no lo resuelve.
+
 ## Dictamen
 
 **Revisión bloqueada. No se acredita ninguna ejecución de pruebas ni de auditorías.** Falta la salida de `composer audit` y `npm audit`, `frontend/package-lock.json`, `checks` en verde y la revisión 2 de otro agente.
