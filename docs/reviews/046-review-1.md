@@ -21,18 +21,14 @@ Claude · Base `4315d13` con cambios locales sin commit.
 - No hay `php` ni `composer` en el PATH. No se permitió ejecutar `node` ni `python3` para validar el JSON: se revisó leyendo el archivo. No existe `pruebas/`. No se ejecutaron `verify-local.sh`, auditorías ni la batería de pruebas.
 - Los datos sobre las versiones corregidas (8.1.15 y 7.4.27) y la incompatibilidad entre `http-kernel` 8.1.15 y `framework-bundle` 7.4 proceden de `docs/reviews/039-review-1.md`, en la rama `agente/codex/issue-92`.
 
-## Segundo intento (sobre `eedb75d`)
+## Intentos 2 a 4 (sobre `eedb75d`, `d29bbd1` y `a7a1b47`)
 
-- La CI confirma H-1: `composer validate` falla porque el lock (8.1.x) no cumple `^7.4` en `event-dispatcher`, `http-foundation`, `http-kernel`, `security-core` y `security-http`.
-- Siguen sin estar disponibles PHP, Composer, Docker, la red, una caché de Composer o npm y un lock regenerado en otra rama local. Por eso no se corrige.
-- Alternativa descartada: devolver `composer.json` a su estado anterior. `validate` pasaría, pero se mantendrían los avisos altos de 8.1.11 y la CI en verde ocultaría que la tarea no está hecha.
-
-## Tercer intento (sobre `d29bbd1`)
-
-- Misma causa en la CI: `validate` (job `backend`) y `composer install` (job `e2e`, código 4) fallan porque el lock 8.1.x no cumple `^7.4`.
-- Se buscaron versiones parcheadas (`7.4.27+`, `8.1.14+`, `8.2.x`) en los `composer.lock` y `vendor/composer/installed.json` de los demás worktrees locales: no hay ninguna. Sin ellas no se puede crear el lock sin inventar referencias.
-- Ejecutar `php` o `composer` necesita una aprobación que esta sesión no interactiva no puede obtener. `checks.yml` no está entre los archivos permitidos, así que la CI tampoco puede regenerar el lock.
-- Acción necesaria: que alguien con PHP 8.4 y red ejecute los comandos de la SPEC en `backend/` y suba `composer.lock` a esta rama. Después, completar la tabla de avisos medios.
+- En los tres, la CI falla por la misma causa (H-1): `composer validate` (job `backend`, código 2) y `composer install` (job `e2e`, código 4) rechazan el lock 8.1.x frente a `^7.4` en `event-dispatcher`, `http-foundation`, `http-kernel`, `security-core` y `security-http`.
+- No hay `php` ni `composer` en `/usr/bin` ni en `/usr/local/bin`. La shell no permite buscarlos en otras rutas ni ejecutar `python3`, y la tarea prohíbe usar la red. Los demás worktrees no tienen versiones parcheadas (`7.4.27+`, `8.1.14+`, `8.2.x`) en sus locks ni en `vendor/`.
+- Se descarta escribir el lock a mano: habría que inventar referencias, URL de `dist` y `content-hash`, lo cual es inaceptable en la cadena de suministro.
+- Se descarta devolver `composer.json` a su estado anterior: la CI pasaría a verde, pero seguirían los avisos altos de 8.1.11 y quedaría oculto que la tarea no está hecha.
+- `checks.yml` no está entre los archivos permitidos, así que la CI tampoco puede regenerar el lock.
+- **Volver a lanzar al agente no cambia el resultado.** Para desbloquear, una persona con PHP 8.4 y red debe ejecutar los comandos de la SPEC en `backend/` (y `npm install --package-lock-only` en `frontend/`), subir `composer.lock` y `package-lock.json` a esta rama y completar la tabla de avisos medios.
 
 ## Dictamen
 
