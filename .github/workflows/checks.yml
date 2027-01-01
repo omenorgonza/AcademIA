@@ -46,7 +46,7 @@ jobs:
       - name: Validate committed Composer manifest and lock
         run: composer validate --no-check-publish
         working-directory: backend
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - run: npm install
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - run: npm install
@@ -127,7 +127,7 @@ jobs:
           php-version: '8.4'
           extensions: pdo_pgsql, pgsql
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Install dependencies
