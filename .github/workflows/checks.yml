@@ -156,7 +156,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload diagnostics if E2E fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-e2e-report
           path: |
