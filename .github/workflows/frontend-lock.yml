@@ -1,5 +1,12 @@
 name: Generar lockfile del frontend para revisión
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/frontend-lock.yml
+      - scripts/check-frontend-lock.mjs
 
 permissions:
   contents: read
@@ -20,6 +27,7 @@ jobs:
           cp frontend/package.json "$RUNNER_TEMP/frontend/"
           cd "$RUNNER_TEMP/frontend"
           npm install --package-lock-only --ignore-scripts --no-audit
+          node "$GITHUB_WORKSPACE/scripts/check-frontend-lock.mjs" package-lock.json
           npm ci --ignore-scripts --no-audit
           npm audit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

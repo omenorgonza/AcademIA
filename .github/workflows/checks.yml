@@ -49,6 +49,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      - run: node scripts/check-frontend-lock.mjs
       - run: npm ci --no-audit
         working-directory: frontend
       - run: composer install --no-interaction --prefer-dist
@@ -84,6 +85,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      - run: node scripts/check-frontend-lock.mjs
       - run: npm ci --no-audit
         working-directory: frontend
       - name: Audit frontend dependencies
@@ -139,6 +141,7 @@ jobs:
       - name: Install dependencies
         run: |
           composer install --no-interaction --prefer-dist --working-dir=backend
+          node scripts/check-frontend-lock.mjs
           npm ci --no-audit --prefix frontend
       - name: Install headless Chromium
         run: cd frontend && npx playwright install --with-deps chromium

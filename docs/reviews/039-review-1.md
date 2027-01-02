@@ -75,3 +75,24 @@ Revisión bloqueada hasta verificar ambas instalaciones, auditorías y checks
 completo. Sin PHP, Composer ni red no se comprobaron las regresiones HTTP,
 de sesiones y de aislamiento familiar tras cambiar Symfony. No hay cambios
 de esquema ni de datos. Queda pendiente la segunda revisión independiente.
+
+## Revisión sobre 0264cb3d804954d621784cfde78abdd96f595b27
+
+Bloqueante pendiente. Las tres copias encontradas en los objetos Git locales
+solo contienen cuatro hashes cada una. No hay artefacto frontend-lock en el
+worktree. Sin red no se han podido verificar nanoid 3.3.18, postcss 8.5.23
+ni source-map-js 1.2.2. Se conserva el lock provisional sin inventar hashes.
+
+Se añadió una validación de formato SHA-512 antes de npm ci en los tres jobs,
+el verificador local y el generador del candidato. Este último también se
+ejecutará en PR que cambien los archivos indicados en frontend-lock.yml.
+Solo npm ci con los paquetes reales puede contrastar el contenido con los hashes.
+
+- node scripts/check-frontend-lock.mjs salió con error por 73 entradas de 77.
+- Pruebas en memoria con Python y Node aceptaron SHA-512 de formato válido
+  y rechazaron SHA-512 truncado y SHA-1.
+- PyYAML leyó ambos workflows. bash -n scripts/verify-local.sh y
+  git diff --check terminaron sin errores. No existe pruebas/.
+
+Checks seguirá bloqueado hasta revisar e incorporar el artefacto generado por npm.
+Pendientes ambas auditorías, batería completa y revisión independiente.
