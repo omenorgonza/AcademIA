@@ -53,3 +53,25 @@ El extracto termina al fallar la auditoría del lock confirmado. No contiene el 
 Con cambios locales, git diff --check y bash -n del bloque php_candidate terminaron correctamente. Python con PyYAML comprobó los 21 SHA completos y las reglas de Dependabot para los tres ecosistemas. Las dependencias directas de npm coinciden con el manifiesto, pero solo 4 de 77 entradas incluyen integrity.
 
 Revisión bloqueada. El worktree no contiene el artefacto backend-lock y conserva security-http 8.1.11. Sin PHP, Composer ni red autorizada no se pudo regenerar el lock ni ejecutar las auditorías y la batería completa. No existe pruebas/. Queda incorporar y revisar los locks generados, repetir checks y completar la revisión independiente.
+
+## Corrección sobre 30e23e615ba3d18f6f7fd2fc530309645135b89a
+
+Se reutilizó el par composer.json y composer.lock del commit local 1c364a3.
+El cambio alinea los componentes de Symfony con 7.4 y fija security-http
+en 7.4.27, fuera de los rangos comunicados. Se retiró la generación temporal
+del candidato. La auditoría obligatoria sigue examinando el lock versionado.
+
+Se editó la versión y URL de nanoid a 3.3.18, primera versión teórica fuera
+del rango indicado y compatible con ^3.3.11. Falta confirmar disponibilidad
+e integridad en el registro. La entrada previa tampoco incluía integrity.
+
+- git diff --check sin errores. Python y PyYAML verificaron 20 usos por SHA,
+  los grupos e ignorados de Dependabot y el content-hash de Composer.
+- En frontend, npm ci --offline --dry-run --ignore-scripts --no-audit --no-fund --logs-max=0 --no-update-notifier simuló 29 instalaciones.
+- node --test tests/*.test.mjs registró 6 éxitos y 7 fallos de carga por
+  dependencias ausentes, entre ellas TypeScript. No existe pruebas/.
+
+Revisión bloqueada hasta verificar ambas instalaciones, auditorías y checks
+completo. Sin PHP, Composer ni red no se comprobaron las regresiones HTTP,
+de sesiones y de aislamiento familiar tras cambiar Symfony. No hay cambios
+de esquema ni de datos. Queda pendiente la segunda revisión independiente.
