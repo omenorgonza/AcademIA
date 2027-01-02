@@ -123,3 +123,18 @@ La búsqueda con `git cat-file --batch-all-objects` encontró solo tres blobs
 de más de 10 kB con al menos cuatro cadenas sha512-, todos con cuatro.
 Sin artefacto local ni acceso autorizado a la red, A-03 sigue bloqueado.
 No se ejecutaron auditorías ni la batería completa.
+
+## Verificación sobre 4c7cef69f028037de8e753d2c76fdb8087a6344d
+
+`node scripts/check-frontend-lock.mjs` devolvió 1 por 73 entradas sin hash.
+Se revisaron todos los blobs con `git cat-file --batch-all-objects --batch`,
+sin filtrar por tamaño. Solo tres contienen valores SHA-512 de npm y cada
+uno tiene cuatro. Las otras dos coincidencias son texto y una expresión regular.
+No hay tarballs ni artefacto local. Siguen sin confirmar nanoid 3.3.18,
+postcss 8.5.23 y source-map-js 1.2.2.
+
+PyYAML y aserciones locales verificaron los siete workflows, las 20 referencias
+con SHA completo y las reglas minor/patch y major de los tres ecosistemas.
+No existe `pruebas/`. Sin red no se ejecutaron auditorías ni CI. A-03 sigue
+bloqueado hasta incorporar el package-lock.json del artefacto frontend-lock
+y validar el resultado con checks.
