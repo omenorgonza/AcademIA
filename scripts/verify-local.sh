@@ -86,8 +86,9 @@ e2e_url="postgresql://academia:${password}@127.0.0.1:${port}/academia_e2e?server
 export DATABASE_URL="$test_url"
 
 echo "[2/8] Installing dependencies (only to local vendor/node_modules)"
-(cd backend && composer validate --no-check-publish && composer install --no-interaction --prefer-dist)
-(cd frontend && npm install)
+(cd backend && composer validate --no-check-publish && composer install --no-interaction --prefer-dist && composer audit --locked)
+node scripts/check-frontend-lock.mjs
+(cd frontend && npm ci --no-audit && npm audit)
 
 echo "[3/8] PHP syntax, migrations and PHPUnit on disposable academia_test"
 (cd backend && find src tests config public bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l)
