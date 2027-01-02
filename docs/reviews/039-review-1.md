@@ -96,3 +96,18 @@ Solo npm ci con los paquetes reales puede contrastar el contenido con los hashes
 
 Checks seguirá bloqueado hasta revisar e incorporar el artefacto generado por npm.
 Pendientes ambas auditorías, batería completa y revisión independiente.
+
+## Comprobación sobre 8265692ab1ffc76595902c06824e3032e800b542
+
+Se reprodujo el fallo de E2E con `node scripts/check-frontend-lock.mjs`
+(código 1, 73 entradas sin SHA-512). El fallo precede a la instalación.
+Se inspeccionaron con `git cat-file --batch-all-objects` los blobs de más
+de 10 000 bytes. Los tres lockfiles encontrados contienen cuatro hashes
+cada uno. No hay artefacto ni tarballs en el worktree para completar el resto.
+Siguen sin verificarse las tres versiones transitivas señaladas en la revisión.
+
+PyYAML y aserciones locales comprobaron siete workflows, 20 referencias
+con SHA de 40 caracteres y las reglas de los tres ecosistemas de Dependabot.
+No existe `pruebas/`. Sin ejecución de auditorías ni de la batería completa.
+La integración sigue bloqueada hasta incorporar el lock generado por npm
+y repetir checks sobre el cambio.
