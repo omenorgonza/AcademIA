@@ -6,7 +6,7 @@ El checkout carecía de `frontend/package-lock.json`. Esto explica el EUSAGE de 
 
 El lockfile v3 es provisional. Se reconstruyó manualmente sin red y solo 4 de 77 entradas tienen integridad obtenida de la caché. No se han confirmado todas las versiones, los metadatos transitivos ni la disponibilidad de los archivos. No aprobar para integración en este estado.
 
-El flujo manual `frontend-lock.yml` resuelve el manifiesto desde cero en un runner limpio con Node 22, sin scripts de instalación ni permisos de escritura. Entrega el candidato como artefacto tras npm ci y npm audit. Puede cambiar versiones dentro de los rangos existentes. Revisar el árbol, los orígenes y los hashes del artefacto antes de sustituir el archivo provisional y repetir checks. Las PR mayores existentes siguen pendientes de revisión individual.
+El flujo manual `frontend-lock.yml` resuelve el manifiesto desde cero en un runner limpio con Node 22, sin scripts de instalación ni permisos de escritura. Entrega el candidato como artefacto tras npm ci y antes de npm audit. Puede cambiar versiones dentro de los rangos existentes. Revisar el árbol, los orígenes y los hashes del artefacto antes de sustituir el archivo provisional y repetir checks. Las PR mayores existentes siguen pendientes de revisión individual.
 
 ## Evidencia local
 
@@ -111,3 +111,15 @@ con SHA de 40 caracteres y las reglas de los tres ecosistemas de Dependabot.
 No existe `pruebas/`. Sin ejecución de auditorías ni de la batería completa.
 La integración sigue bloqueada hasta incorporar el lock generado por npm
 y repetir checks sobre el cambio.
+
+## Reintento sobre cc4d15662f1fde34d9c4faec44cf334427ed86b0
+
+El generador guarda el candidato después de validar los hashes y ejecutar
+`npm ci`. Así se puede revisar el árbol incluso si falla la auditoría posterior,
+que sigue bloqueando el flujo. PyYAML confirmó el orden y las referencias por SHA.
+
+`node scripts/check-frontend-lock.mjs` sigue rechazando 73 entradas.
+La búsqueda con `git cat-file --batch-all-objects` encontró solo tres blobs
+de más de 10 kB con al menos cuatro cadenas sha512-, todos con cuatro.
+Sin artefacto local ni acceso autorizado a la red, A-03 sigue bloqueado.
+No se ejecutaron auditorías ni la batería completa.
